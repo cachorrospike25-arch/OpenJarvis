@@ -1,0 +1,77 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.openjarvis.jarvis"
+    compileSdk = 36
+    ndkVersion = "29.0.14206865"
+
+    defaultConfig {
+        // Same id as the Claude version: installing this one replaces it.
+        applicationId = "com.openjarvis.jarvis"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 3
+        versionName = "2.0"
+
+        ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DCMAKE_BUILD_TYPE=Release"
+                arguments += "-DANDROID_STL=c++_shared"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Personal sideloaded app: signed with the local debug key, the
+            // same key as version 1.x, so it installs as an update.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        // llama.cpp picks the CPU backend from files at run time.
+        jniLibs { useLegacyPackaging = true }
+    }
+
+    // Models are stored as they are (already compressed / mapped from disk).
+    androidResources { noCompress += listOf("onnx") }
+
+    testOptions { unitTests.isReturnDefaultValues = true }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+dependencies {
+    // Offline speech recognition (Apache 2.0).
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    // Wake word models run on ONNX Runtime (MIT).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
+    // Desktop ONNX Runtime, to test the wake word on the computer.
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
+}

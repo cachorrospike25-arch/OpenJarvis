@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+build/
+app/build/
+app/.cxx/
+local.properties
+# Código do llama.cpp: baixado por scripts/baixar-llama-cpp.sh
+third_party/
+# Áudios de teste gerados (scripts/gerar-audios-teste.sh)
+app/src/test/resources/audio/

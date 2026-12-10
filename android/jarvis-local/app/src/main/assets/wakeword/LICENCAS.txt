@@ -1,0 +1,13 @@
+Modelos de palavra de ativação: openWakeWord 0.5.1, de David Scripka
+https://github.com/dscripka/openWakeWord
+
+Arquivos: melspectrogram.onnx, embedding_model.onnx e hey_jarvis_v0.1.onnx,
+sem alterações.
+
+O código do openWakeWord é Apache 2.0. Os modelos pré-treinados que vêm com
+ele (estes três) são licenciados sob Creative Commons Atribuição-NãoComercial-
+CompartilhaIgual 4.0 Internacional (CC BY-NC-SA 4.0):
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Ou seja: uso pessoal, não comercial. O modelo de embedding é uma
+reimplementação do "speech_embedding" do Google (Apache 2.0).

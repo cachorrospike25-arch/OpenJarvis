@@ -5,6 +5,10 @@ você toca no ícone **Jarvis**, a esfera acende e ele escuta. Ele responde em v
 alta e por escrito, usando o **Claude** como cérebro, e cuida do celular para
 você. Não precisa de computador, Termux nem comandos.
 
+!!! tip "Quer sem pagar e sem internet?"
+    O [Jarvis local](jarvis-local.md) roda a IA inteira no celular: grátis,
+    privado, com "Ei, Jarvis" com o app fechado. Ele instala por cima deste.
+
 ## Instalar
 
 1. No celular, abra este link no Chrome:

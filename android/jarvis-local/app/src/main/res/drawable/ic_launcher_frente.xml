@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jarvis orb: glowing core, two HUD rings. Safe zone is the middle 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#3322D3EE"
+        android:pathData="M54,24a30,30 0,1 0,0.01 0z" />
+    <path
+        android:fillColor="#FF22D3EE"
+        android:pathData="M54,38a16,16 0,1 0,0.01 0z" />
+    <path
+        android:fillColor="#FFE0FBFF"
+        android:pathData="M50,44a6,6 0,1 0,0.01 0z" />
+    <path
+        android:strokeColor="#FF22D3EE"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,30a24,24 0,0 1,24 24" />
+    <path
+        android:strokeColor="#FF22D3EE"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,78a24,24 0,0 1,-24 -24" />
+    <path
+        android:strokeColor="#9922D3EE"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M28,40a30,30 0,0 1,14 -13" />
+    <path
+        android:strokeColor="#9922D3EE"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M80,68a30,30 0,0 1,-14 13" />
+</vector>
