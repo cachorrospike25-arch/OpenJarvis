@@ -15,6 +15,38 @@ Você:   Sim.
 Jarvis: Certo. A conversa está aberta com a mensagem, é só tocar em enviar.
 ```
 
+## Jeito mais fácil: um arquivo, sempre ligado
+
+Um instalador faz tudo de uma vez: instala os programas, pede a chave do Claude
+(sem mostrar na tela), configura e deixa o Jarvis **ouvindo em segundo plano,
+ligando sozinho junto com o computador**.
+
+| Sistema | O que fazer |
+|---|---|
+| **Windows** | baixe [`instalar-jarvis.bat`](https://raw.githubusercontent.com/cachorrospike25-arch/OpenJarvis/ccr-7b4c78af-qlmd3a/scripts/jarvis-pessoal/instalar-jarvis.bat) (botão direito → Salvar link como) e dê **dois cliques** |
+| **Mac / Linux** | no Terminal: `curl -fsSL https://raw.githubusercontent.com/cachorrospike25-arch/OpenJarvis/ccr-7b4c78af-qlmd3a/scripts/jarvis-pessoal/instalar-jarvis.sh \| bash` |
+
+Depois, controle com o comando `jarvis-pessoal` (num terminal novo):
+
+| Comando | O que faz |
+|---|---|
+| `jarvis-pessoal status` | diz se está ligado |
+| `jarvis-pessoal parar` / `iniciar` / `reiniciar` | desliga, liga, religa |
+| `jarvis-pessoal log` | mostra o que ele ouviu e respondeu, ao vivo |
+| `jarvis-pessoal chave` | troca a chave do Claude |
+| `jarvis-pessoal conversar` | conversa digitando (para testar sem microfone) |
+| `jarvis-pessoal desinstalar` | tira do segundo plano |
+
+Como funciona por baixo: no Linux é um serviço do systemd do seu usuário, no
+Mac um LaunchAgent e no Windows um atalho escondido na pasta Inicializar. Se
+travar, ele religa sozinho; "Jarvis, encerrar" desliga até o próximo login.
+A chave fica em `~/.openjarvis/jarvis.env`, legível só pelo seu usuário.
+
+**Privacidade:** ligado o tempo todo, ele ouve o ambiente, mas a transcrição é
+feita no seu computador e só o que vem depois de "Jarvis" vai para o Claude.
+
+O passo a passo manual, abaixo, é para quem prefere fazer cada etapa.
+
 ## 1. Instalar
 
 No **seu computador** (o Jarvis precisa do microfone, dos alto-falantes e do

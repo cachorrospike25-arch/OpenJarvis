@@ -274,6 +274,22 @@ class _MicHearing:
         return text or None
 
 
+def _redirect_output(path: str) -> None:
+    """Send stdout/stderr to ``path`` (append, UTF-8, line-buffered).
+
+    Used when running hidden in the background, where there is no console and
+    shell redirection would use the platform's legacy encoding (Windows).
+    """
+    import os
+    import sys
+
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    stream = open(path, "a", encoding="utf-8", buffering=1, errors="replace")
+    sys.stdout = stream
+    sys.stderr = stream
+
+
 @click.command("escutar")
 @click.option(
     "-w",
@@ -304,6 +320,13 @@ class _MicHearing:
 )
 @click.option("--teclado", is_flag=True, help="Digitar em vez de falar (para testar).")
 @click.option("--mudo", is_flag=True, help="Só escrever a resposta, sem voz.")
+@click.option(
+    "--log",
+    "log_path",
+    type=click.Path(dir_okay=False),
+    default=None,
+    help="Anota tudo num arquivo (UTF-8) em vez da tela; para o modo segundo plano.",
+)
 def escutar(
     wake_words: tuple[str, ...],
     detector: str,
@@ -314,8 +337,11 @@ def escutar(
     follow_up: float,
     teclado: bool,
     mudo: bool,
+    log_path: Optional[str],
 ) -> None:
     """Fica ouvindo e responde quando você chama "Jarvis"."""
+    if log_path:
+        _redirect_output(log_path)
     from openjarvis.cli._tool_names import resolve_tool_names
     from openjarvis.cli._voice_chat import VoiceSession, speak
     from openjarvis.core.config import load_config

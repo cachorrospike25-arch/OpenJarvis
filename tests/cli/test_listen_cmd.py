@@ -280,3 +280,22 @@ def test_cli_registers_escutar_and_listen():
 
     assert "escutar" in cli.commands
     assert cli.commands["listen"] is cli.commands["escutar"]
+
+
+def test_redirect_output_appends_utf8(tmp_path, monkeypatch):
+    import sys
+
+    from openjarvis.cli.listen_cmd import _redirect_output
+
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    log = tmp_path / "logs" / "jarvis.log"
+    log.parent.mkdir()
+    log.write_text("antes\n", encoding="utf-8")
+    _redirect_output(str(log))
+    print("Você: olá “Jarvis”")
+    sys.stderr.write("erro ç\n")
+    sys.stdout.flush()
+    stream = sys.stdout
+    stream.close()
+    assert log.read_text(encoding="utf-8") == "antes\nVocê: olá “Jarvis”\nerro ç\n"
