@@ -1,5 +1,7 @@
 # Jarvis Pessoal (português)
 
+> **Quer um app de verdade, com ícone?** Instale o [App Jarvis para Android](jarvis-app.md).
+
 Um assistente de voz que fica ouvindo e responde quando você diz **"Jarvis"**.
 O cérebro é o **Claude**. Ele cuida do seu **celular Android** (ligações,
 WhatsApp, SMS, notificações, apps, alarmes, rotas, música) e publica nas suas

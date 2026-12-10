@@ -1,5 +1,7 @@
 # Jarvis só no celular (Android, sem computador)
 
+> **Quer um app de verdade, com ícone?** Instale o [App Jarvis para Android](jarvis-app.md).
+
 O Jarvis roda **dentro do próprio celular**. Ele fica ouvindo e responde quando
 você diz **"Jarvis, ..."**. O cérebro é o Claude, e ele usa o reconhecimento de
 voz e a voz em português do próprio Android. Não precisa de computador nem de
