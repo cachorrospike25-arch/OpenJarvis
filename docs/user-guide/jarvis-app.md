@@ -8,7 +8,7 @@ você. Não precisa de computador, Termux nem comandos.
 ## Instalar
 
 1. No celular, abra este link no Chrome:
-   **<https://github.com/cachorrospike25-arch/OpenJarvis/releases/latest/download/Jarvis.apk>**
+   **<https://raw.githubusercontent.com/cachorrospike25-arch/OpenJarvis/ccr-7b4c78af-qlmd3a/android/jarvis-app/Jarvis.apk>**
 2. Quando o download terminar, toque em **Abrir**. Se o Android pedir, deixe o
    Chrome **instalar apps desconhecidos** (é só para este app) e toque em
    **Instalar**.
