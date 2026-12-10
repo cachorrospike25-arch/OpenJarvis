@@ -15,6 +15,9 @@ Você:   Sim.
 Jarvis: Certo. A conversa está aberta com a mensagem, é só tocar em enviar.
 ```
 
+> **Só tem celular?** Use o [Jarvis só no celular](jarvis-celular.md): roda
+> dentro do Android, sem computador.
+
 ## Jeito mais fácil: um arquivo, sempre ligado
 
 Um instalador faz tudo de uma vez: instala os programas, pede a chave do Claude
