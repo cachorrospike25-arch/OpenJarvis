@@ -250,7 +250,7 @@ class _MicHearing:
         if backend is None:
             raise click.ClickException(
                 "Nenhum reconhecimento de voz disponível. Instale com: "
-                "uv sync --extra speech"
+                "uv sync --extra speech --extra voice --extra inference-cloud"
             )
         audio = record_until_silence(
             startup_silence_seconds=wait_seconds, max_seconds=wait_seconds + 30.0

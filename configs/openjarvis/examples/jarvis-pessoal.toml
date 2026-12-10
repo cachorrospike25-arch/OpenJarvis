@@ -1,6 +1,8 @@
 # Jarvis Pessoal — assistente de voz em português com Claude, celular e redes sociais
 #
-# Instalar:   jarvis init --preset jarvis-pessoal --force
+# Instalar:   uv sync --extra speech --extra voice --extra inference-cloud
+#             (+ espeak-ng no sistema, para a voz em português)
+#             jarvis init --preset jarvis-pessoal --force
 # Usar:       jarvis escutar            (diga "Jarvis, ..." e ele responde em voz alta)
 #             jarvis serve              (conversa pelo Telegram, de qualquer lugar)
 # Guia:       docs/user-guide/jarvis-pessoal.md

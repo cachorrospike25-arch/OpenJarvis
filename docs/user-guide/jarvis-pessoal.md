@@ -17,11 +17,31 @@ Jarvis: Certo. A conversa está aberta com a mensagem, é só tocar em enviar.
 
 ## 1. Instalar
 
+No **seu computador** (o Jarvis precisa do microfone, dos alto-falantes e do
+cabo do celular):
+
 ```bash
-curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash   # se ainda não tem
-cd OpenJarvis && uv sync --extra speech                                 # voz (microfone e fala)
-jarvis init --preset jarvis-pessoal --force                             # esta configuração
+git clone -b ccr-7b4c78af-qlmd3a https://github.com/cachorrospike25-arch/OpenJarvis.git
+cd OpenJarvis
+uv sync --extra speech --extra voice --extra inference-cloud
+uv run jarvis init --preset jarvis-pessoal --force
 ```
+
+As três partes: `speech` é o ouvido (Whisper), `voice` é a voz (Kokoro) e
+`inference-cloud` é a ligação com o Claude. Sem `uv`, instale antes com
+`curl -LsSf https://astral.sh/uv/install.sh | sh` (Mac/Linux) ou
+`powershell -c "irm https://astral.sh/uv/install.ps1 | iex"` (Windows).
+
+A voz em português usa o **espeak-ng**, e o microfone usa o **PortAudio**:
+
+| Sistema | Comando |
+|---|---|
+| Ubuntu/Debian | `sudo apt install espeak-ng libportaudio2 adb` |
+| Mac | `brew install espeak-ng android-platform-tools` |
+| Windows | instalador `.msi` do espeak-ng em github.com/espeak-ng/espeak-ng/releases |
+
+Na primeira vez, o Whisper e o Kokoro baixam os modelos (algumas centenas de
+MB); depois funciona sem internet, menos o Claude.
 
 ## 2. Ligar o Claude
 
@@ -29,8 +49,15 @@ Gere uma chave em <https://console.anthropic.com/settings/keys> e deixe-a só
 no ambiente, nunca em arquivo do projeto:
 
 ```bash
-export ANTHROPIC_API_KEY="sk-ant-..."     # ponha no ~/.bashrc ou ~/.zshrc
+export ANTHROPIC_API_KEY="sk-ant-..."     # Mac/Linux: ponha no ~/.bashrc ou ~/.zshrc
 ```
+
+```powershell
+setx ANTHROPIC_API_KEY "sk-ant-..."       # Windows: depois feche e abra o terminal
+```
+
+Troque `sk-ant-...` pela sua chave inteira. Não cole a chave em chats nem em
+arquivos do projeto.
 
 Quer trocar o modelo? Em `~/.openjarvis/config.toml`, `[intelligence]`:
 `claude-sonnet-5-5` (padrão), `claude-opus-5-5` (mais inteligente) ou
@@ -93,7 +120,8 @@ texto de volta e só publica depois do "sim".
 ## 5. Usar por voz
 
 ```bash
-jarvis escutar
+uv run jarvis escutar --teclado --mudo   # 1º teste: digitando, confere o Claude
+uv run jarvis escutar                    # para valer: fale "Jarvis, ..."
 ```
 
 - **"Jarvis, que horas são em Tóquio?"**: pedido junto com o nome.
@@ -153,6 +181,9 @@ voz no `jarvis escutar`.
 | `No phone connected` | cabo/Wi-Fi, `adb devices`, desbloqueie o celular |
 | `has not authorized this computer` | aceite o aviso de depuração USB no celular |
 | `No inference engine available` | exporte `ANTHROPIC_API_KEY` |
-| `Nenhum reconhecimento de voz disponível` | `uv sync --extra speech` |
+| `Nenhum reconhecimento de voz disponível` | `uv sync --extra speech --extra voice --extra inference-cloud` |
+| `No TTS backend available` / erro do Kokoro | `uv sync --extra voice` e instale o espeak-ng |
+| `PortAudio library not found` | `sudo apt install libportaudio2` (Linux) |
+| `jarvis: command not found` | use `uv run jarvis ...` de dentro da pasta OpenJarvis |
 | `x is not connected; set ...` | exporte as variáveis da rede (seção 4) |
 | Ele não acorda | fale mais perto; teste `--teclado`; troque `model = "small"` por `"medium"` em `[speech]` |
