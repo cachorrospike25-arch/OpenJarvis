@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import openjarvis
 from openjarvis.core.config import JarvisConfig, load_config
@@ -156,7 +156,14 @@ class Jarvis:
         config_path: Optional[str] = None,
         engine_key: Optional[str] = None,
         model: Optional[str] = None,
+        confirm_callback: Optional[Callable[[str], bool]] = None,
     ) -> None:
+        """Create a Jarvis client.
+
+        ``confirm_callback`` receives a prompt and returns whether a tool with
+        ``requires_confirmation`` (shell, git commit, phone actions...) may
+        run. Without it such tools are refused, as before.
+        """
         if config is not None:
             self._config = config
         elif config_path is not None:
@@ -166,6 +173,7 @@ class Jarvis:
 
         self._engine_key = engine_key
         self._model_override = model
+        self._confirm_callback = confirm_callback
         self._engine: Any = None
         self._energy_monitor: Any = None
         self._resolved_engine_key: Optional[str] = None
@@ -526,11 +534,18 @@ class Jarvis:
             existing = agent_kwargs.get("tools", [])
             agent_kwargs["tools"] = digest_tools + list(existing)
 
+        # Let the caller approve sensitive tools interactively (e.g. by voice).
+        import inspect as _inspect
+
+        if self._confirm_callback is not None and (
+            "confirm_callback" in _inspect.signature(agent_cls.__init__).parameters
+        ):
+            agent_kwargs["interactive"] = True
+            agent_kwargs["confirm_callback"] = self._confirm_callback
+
         # Wire the SystemPromptBuilder so SOUL.md / MEMORY.md / USER.md reach
         # the model — mirrors ``cli/ask.py`` and ``cli/serve.py``. Guarded so
         # agents whose ``__init__`` doesn't accept the kwarg opt out.
-        import inspect as _inspect
-
         if "prompt_builder" in _inspect.signature(agent_cls.__init__).parameters:
             from openjarvis.prompt.builder import SystemPromptBuilder
 

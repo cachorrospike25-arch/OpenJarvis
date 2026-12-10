@@ -431,3 +431,65 @@ class TestJarvisLifecycle:
         j = Jarvis(config=JarvisConfig())
         j.close()
         j.close()  # should not raise
+
+
+class TestConfirmCallback:
+    """``Jarvis(confirm_callback=...)`` reaches agents that accept it."""
+
+    def _register(self, name, captured, *, accepts_confirm=True):
+        from openjarvis.agents._stubs import AgentResult
+        from openjarvis.core.registry import AgentRegistry
+
+        if accepts_confirm:
+
+            class Agent:
+                def __init__(
+                    self, eng, model, *, interactive=False, confirm_callback=None, **kw
+                ):
+                    captured["interactive"] = interactive
+                    captured["confirm_callback"] = confirm_callback
+
+                def run(self, input, context=None, **kwargs):
+                    return AgentResult(content="ok", turns=1)
+
+        else:
+
+            class Agent:
+                def __init__(self, eng, model, **kw):
+                    captured["kwargs"] = kw
+
+                def run(self, input, context=None, **kwargs):
+                    return AgentResult(content="ok", turns=1)
+
+        AgentRegistry.register_value(name, Agent)
+
+    def test_callback_passed_with_interactive(self):
+        captured: dict = {}
+        self._register("confirm-agent", captured)
+
+        def approve(_prompt):
+            return True
+
+        with patch("openjarvis.sdk.get_engine", return_value=("mock", _make_engine())):
+            j = Jarvis(config=JarvisConfig(), model="m", confirm_callback=approve)
+            assert j.ask("hi", agent="confirm-agent") == "ok"
+            j.close()
+        assert captured == {"interactive": True, "confirm_callback": approve}
+
+    def test_default_stays_non_interactive(self):
+        captured: dict = {}
+        self._register("confirm-agent-default", captured)
+        with patch("openjarvis.sdk.get_engine", return_value=("mock", _make_engine())):
+            j = Jarvis(config=JarvisConfig(), model="m")
+            j.ask("hi", agent="confirm-agent-default")
+            j.close()
+        assert captured == {"interactive": False, "confirm_callback": None}
+
+    def test_agents_without_the_parameter_are_untouched(self):
+        captured: dict = {}
+        self._register("plain-agent", captured, accepts_confirm=False)
+        with patch("openjarvis.sdk.get_engine", return_value=("mock", _make_engine())):
+            j = Jarvis(config=JarvisConfig(), model="m", confirm_callback=lambda p: 1)
+            assert j.ask("hi", agent="plain-agent") == "ok"
+            j.close()
+        assert "confirm_callback" not in captured["kwargs"]

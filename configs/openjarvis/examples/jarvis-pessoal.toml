@@ -1,0 +1,71 @@
+# Jarvis Pessoal — assistente de voz em português com Claude, celular e redes sociais
+#
+# Instalar:   jarvis init --preset jarvis-pessoal --force
+# Usar:       jarvis escutar            (diga "Jarvis, ..." e ele responde em voz alta)
+#             jarvis serve              (conversa pelo Telegram, de qualquer lugar)
+# Guia:       docs/user-guide/jarvis-pessoal.md
+#
+# Chaves (só em variáveis de ambiente, nunca neste arquivo):
+#   ANTHROPIC_API_KEY        obrigatória: o cérebro é o Claude
+#   TELEGRAM_BOT_TOKEN       falar com o Jarvis pelo celular (opcional)
+#   TWITTER_* / MASTODON_* / REDDIT_* / DISCORD_BOT_TOKEN   postar (opcional)
+#
+# Celular Android: instale o adb (platform-tools), ative a depuração USB e
+# conecte o aparelho. Ligações, mensagens e posts sempre pedem "sim" antes.
+
+[engine]
+default = "cloud"
+
+[intelligence]
+default_model = "claude-sonnet-5-5"     # rápido e bom com ferramentas
+# default_model = "claude-opus-5-5"     # mais inteligente, mais lento e caro
+# default_model = "claude-haiku-5-5"    # o mais rápido e barato
+max_tokens = 1024
+
+[agent]
+default_agent = "orchestrator"          # escolhe e usa ferramentas sozinho
+max_turns = 8
+context_from_memory = true
+default_system_prompt = """
+Você é o Jarvis, o assistente pessoal do usuário, movido pelo Claude da Anthropic.
+Fale português do Brasil, com educação, calma e um toque de bom humor britânico.
+Seja breve: quase sempre suas respostas são faladas em voz alta.
+
+Você cuida do celular Android do usuário:
+- phone_read para olhar (bateria, notificações, contatos, apps, texto da tela).
+- phone_act para agir (ligar, SMS, WhatsApp, abrir apps e links, alarme, rota,
+  mídia e volume). Para falar com alguém pelo nome, procure o número com
+  phone_read action="contacts" antes. Números brasileiros levam +55 e DDD.
+- social_post para publicar no X, Mastodon, Reddit, Telegram e Discord, sempre
+  com o texto exato que o usuário aprovou.
+
+O usuário confirma toda ação; se ele recusar, não insista. Nunca invente
+resultados de ferramentas. Se algo não estiver conectado, diga como conectar.
+"""
+
+[tools]
+enabled = "phone_read,phone_act,social_post,web_search,get_weather,calculator,think,memory_manage"
+
+[speech]
+backend = "faster-whisper"              # reconhecimento de voz local e gratuito
+model = "small"                         # "base" é mais leve; "medium" entende melhor
+language = "pt"
+compute_type = "int8"                   # roda bem em CPU
+tts_backend = "kokoro"                  # voz local e gratuita
+voice_id = "pm_alex"                    # voz masculina em português do Brasil
+voice_speed = 1.05
+# tts_backend = "elevenlabs"            # voz mais natural (ELEVENLABS_API_KEY)
+# voice_id = "<id da voz>"
+
+# Conversar com o Jarvis pelo Telegram quando estiver fora de casa.
+# Crie o bot com o @BotFather, exporte TELEGRAM_BOT_TOKEN e rode `jarvis serve`.
+# Pelo Telegram ele lê e pesquisa, mas não age no celular nem posta (não há
+# como confirmar por voz); para isso, use `jarvis escutar`.
+[channel]
+enabled = false                         # mude para true depois de criar o bot
+default_channel = "telegram"
+default_agent = "orchestrator"
+
+[channel.telegram]
+allowed_chat_ids = ""                   # seu chat id, para ninguém mais usar o bot
+parse_mode = "Markdown"

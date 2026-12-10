@@ -91,6 +91,34 @@ def _frames_to_wav(frames: list[bytes], sample_rate: int) -> bytes:
     return buf.getvalue()
 
 
+def trim_to_speech(
+    wav_bytes: bytes,
+    *,
+    silence_threshold: int = _SILENCE_THRESHOLD,
+    lead_in_seconds: float = 0.3,
+) -> bytes | None:
+    """Drop the silence before speech; ``None`` when the clip has no speech.
+
+    ``record_until_silence`` returns everything it heard while waiting for
+    speech to start. An always-listening loop uses this to skip transcribing
+    clips of pure silence and to send the recognizer only the spoken part.
+    """
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+        sample_rate = wf.getframerate()
+        pcm = wf.readframes(wf.getnframes())
+    chunk_bytes = _CHUNK * 2
+    first_speech = None
+    for offset in range(0, len(pcm), chunk_bytes):
+        if _rms(pcm[offset : offset + chunk_bytes]) > silence_threshold:
+            first_speech = offset
+            break
+    if first_speech is None:
+        return None
+    lead = int(lead_in_seconds * sample_rate) * 2
+    start = max(0, first_speech - lead)
+    return _frames_to_wav([pcm[start:]], sample_rate)
+
+
 def play_audio_file(path: str | Path) -> None:
     """Decode and play an audio file using its own sample rate.
 
@@ -147,4 +175,4 @@ def play_wav(audio: bytes, sample_rate: int = 24000) -> None:
     sd.wait()
 
 
-__all__ = ["play_audio_file", "play_wav", "record_until_silence"]
+__all__ = ["play_audio_file", "play_wav", "record_until_silence", "trim_to_speech"]

@@ -50,6 +50,8 @@ _BUILTIN_TOOL_MODULES = (
     "browser",
     "browser_axtree",
     "proactive_tools",
+    "android_phone",
+    "social_post",
 )
 
 for _name in _BUILTIN_TOOL_MODULES:

@@ -76,6 +76,7 @@ from the [latest release](https://github.com/open-jarvis/OpenJarvis/releases/lat
 | `code-assistant` | Agent with code execution, file I/O, and shell access |
 | `scheduled-monitor` | Stateful agent on a schedule with memory |
 | `chat-simple` | Lightweight conversation, no tools |
+| `jarvis-pessoal` | Voice assistant in Brazilian Portuguese: say “Jarvis”, Claude answers aloud, controls your Android phone and posts to social networks (asks before acting). Run `jarvis escutar`; see the [guide](docs/user-guide/jarvis-pessoal.md) |
 
 Example:
 
