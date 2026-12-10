@@ -11,6 +11,9 @@ import java.util.Locale
 
 class ClaudeError(message: String) : Exception(message)
 
+/** Something the user shared with Jarvis (Share > Jarvis): a text and/or an image. */
+class Attachment(val text: String?, val imageBase64: String?, val mediaType: String = "image/jpeg")
+
 const val DEFAULT_MODEL = "claude-opus-5-5"
 
 val SYSTEM_PROMPT = """
@@ -18,7 +21,9 @@ Você é o Jarvis, o assistente pessoal do usuário, dentro de um app no celular
 
 Suas respostas aparecem na tela e são lidas em voz alta: use de uma a três frases curtas, sem markdown, sem listas e sem emojis. Só escreva mais quando o usuário pedir um texto, uma explicação longa ou uma lista.
 
-Você controla o celular com as ferramentas. Para falar com alguém pelo nome, procure o número com buscar_contato antes; se houver mais de um contato parecido, pergunte qual. Números brasileiros levam +55 e DDD. Antes de ligar, mandar SMS ou preparar uma postagem, o app pede a confirmação do usuário; se ele recusar, não insista. Para notícias, clima, preços e fatos atuais use a busca na web. Nunca invente o resultado de uma ferramenta. Se algo falhar, diga em uma frase o que aconteceu e como resolver.
+Você não lê as mensagens, os SMS nem as notificações do celular sozinho. Se o usuário pedir isso, explique em uma frase que ele pode te mostrar: no app da mensagem, tocar em Compartilhar e escolher Jarvis (ou tirar um print e compartilhar o print). Quando ele compartilhar um texto ou uma imagem, leia com atenção e responda sobre aquilo.
+
+Você controla o celular com as ferramentas. Para falar com alguém pelo nome, procure o número com buscar_contato antes; se houver mais de um contato parecido, pergunte qual. Números brasileiros levam +55 e DDD. Antes de ligar ou preparar uma postagem, o app pede a confirmação do usuário; se ele recusar, não insista. Para notícias, clima, preços e fatos atuais use a busca na web. Nunca invente o resultado de uma ferramenta. Se algo falhar, diga em uma frase o que aconteceu e como resolver.
 """.trim()
 
 /** Messages API over HTTPS (no SDK: the app has no dependencies). */
@@ -109,10 +114,23 @@ class Brain(
     }
 
     @Synchronized
-    fun ask(text: String): String {
+    fun ask(text: String, attachment: Attachment? = null): String {
         if (messages.length() > MAX_MESSAGES) reset()
         val now = SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale.forLanguageTag("pt-BR")).format(Date())
-        messages.put(JSONObject().put("role", "user").put("content", "[$now] $text"))
+        val blocks = JSONArray()
+        attachment?.imageBase64?.let { data ->
+            blocks.put(
+                JSONObject().put("type", "image").put(
+                    "source",
+                    JSONObject().put("type", "base64").put("media_type", attachment.mediaType).put("data", data),
+                ),
+            )
+        }
+        attachment?.text?.let { shared ->
+            blocks.put(JSONObject().put("type", "text").put("text", "Conteúdo que o usuário compartilhou com você:\n$shared"))
+        }
+        blocks.put(JSONObject().put("type", "text").put("text", "[$now] $text"))
+        messages.put(JSONObject().put("role", "user").put("content", blocks))
         val definitions = PhoneTools.definitions()
         repeat(MAX_ROUNDS) {
             val reply = client().send(definitions, messages)

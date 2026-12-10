@@ -86,7 +86,6 @@ object Logic {
 
     fun describeAction(name: String, args: JSONObject): String = when (name) {
         "ligar" -> "ligar para ${args.optString("numero")}"
-        "enviar_sms" -> "mandar um SMS para ${args.optString("numero")} dizendo: ${args.optString("texto")}"
         "postar" -> "preparar a postagem no ${args.optString("rede")}: ${args.optString("texto")}"
         else -> "usar $name"
     }

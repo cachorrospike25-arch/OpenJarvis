@@ -15,12 +15,9 @@ import android.location.LocationManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
-import android.os.Build
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
-import android.provider.Telephony
-import android.telephony.SmsManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -38,9 +35,7 @@ class PhoneTools(
 
     fun run(name: String, a: JSONObject): String = when (name) {
         "status_celular" -> status()
-        "ler_notificacoes" -> notifications(a.optInt("limite", 15))
         "buscar_contato" -> contacts(a.optString("nome"))
-        "ler_sms" -> readSms(a.optInt("limite", 5))
         "agenda" -> agenda(a.optInt("dias", 1))
         "ligar" -> call(a.opt("numero"))
         "enviar_sms" -> sendSms(a.opt("numero"), a.optString("texto"))
@@ -90,15 +85,6 @@ class PhoneTools(
         return "bateria ${level * 100 / scale}%, ${if (plugged) "carregando" else "na bateria"}, temperatura $temp°C"
     }
 
-    private fun notifications(limit: Int): String {
-        val items = NotificationReader.recent(limit.coerceIn(1, 40))
-            ?: run {
-                activity.runOnUiThread { (activity as? MainActivity)?.offerNotificationAccess() }
-                throw ToolError("Preciso do acesso às notificações. Mostrei o aviso na tela.")
-            }
-        return items.joinToString("\n").ifEmpty { "Nenhuma notificação." }
-    }
-
     private fun contacts(name: String): String {
         need(Manifest.permission.READ_CONTACTS, "contatos")
         val query = Logic.fold(name.trim())
@@ -118,22 +104,6 @@ class PhoneTools(
             }
         }
         return found.joinToString("\n").ifEmpty { "Nenhum contato encontrado com \"$name\"." }
-    }
-
-    private fun readSms(limit: Int): String {
-        need(Manifest.permission.READ_SMS, "ler SMS")
-        val format = SimpleDateFormat("dd/MM HH:mm", br)
-        val lines = mutableListOf<String>()
-        ctx.contentResolver.query(
-            Telephony.Sms.Inbox.CONTENT_URI,
-            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
-            null, null, "${Telephony.Sms.DATE} DESC",
-        )?.use { c ->
-            while (c.moveToNext() && lines.size < limit.coerceIn(1, 20)) {
-                lines.add("${format.format(Date(c.getLong(2)))} de ${c.getString(0)}: ${c.getString(1)}")
-            }
-        }
-        return lines.joinToString("\n").ifEmpty { "Nenhum SMS." }
     }
 
     private fun agenda(days: Int): String {
@@ -185,15 +155,10 @@ class PhoneTools(
     private fun sendSms(number: Any?, text: String): String {
         val n = Logic.normalizeNumber(number)
         if (text.isBlank()) throw ToolError("Mensagem vazia.")
-        need(Manifest.permission.SEND_SMS, "enviar SMS")
-        val sms = if (Build.VERSION.SDK_INT >= 31) {
-            ctx.getSystemService(SmsManager::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            SmsManager.getDefault()
-        }
-        sms.sendMultipartTextMessage(n, null, sms.divideMessage(text), null, null)
-        return "SMS enviado para $n."
+        // No SMS permission (Android blocks sideloaded apps that ask for it):
+        // open the SMS app with the message written; the user taps send.
+        start(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + enc(n))).putExtra("sms_body", text))
+        return "SMS aberto para $n com a mensagem; falta tocar em enviar."
     }
 
     private fun whatsapp(number: Any?, text: String): String {
@@ -309,7 +274,7 @@ class PhoneTools(
     }
 
     companion object {
-        val NEEDS_CONFIRMATION = setOf("ligar", "enviar_sms", "postar")
+        val NEEDS_CONFIRMATION = setOf("ligar", "postar")
 
         private val APP_LINKS = mapOf(
             "whatsapp" to "https://wa.me/",
@@ -338,12 +303,10 @@ class PhoneTools(
 
         fun definitions(): JSONArray = JSONArray()
             .put(tool("status_celular", "Bateria e carga do celular.", schema()))
-            .put(tool("ler_notificacoes", "Lê as notificações recentes (WhatsApp, Instagram, e-mail...).", schema(JSONObject().put("limite", int()))))
             .put(tool("buscar_contato", "Procura um contato pelo nome e devolve o número.", schema(JSONObject().put("nome", str()), "nome")))
-            .put(tool("ler_sms", "Lê os SMS recebidos, do mais novo para o mais antigo.", schema(JSONObject().put("limite", int()))))
             .put(tool("agenda", "Compromissos da agenda do celular a partir de agora.", schema(JSONObject().put("dias", int("quantos dias olhar (1 = hoje)")))))
             .put(tool("ligar", "Faz uma ligação telefônica.", schema(JSONObject().put("numero", str()), "numero")))
-            .put(tool("enviar_sms", "Envia um SMS de verdade.", schema(JSONObject().put("numero", str()).put("texto", str()), "numero", "texto")))
+            .put(tool("enviar_sms", "Abre o app de SMS com a mensagem escrita para o número (o usuário toca em enviar).", schema(JSONObject().put("numero", str()).put("texto", str()), "numero", "texto")))
             .put(tool("mensagem_whatsapp", "Abre o WhatsApp na conversa com o número, com a mensagem já escrita (o usuário toca em enviar).", schema(JSONObject().put("numero", str()).put("texto", str()), "numero")))
             .put(tool("postar", "Abre a postagem pronta: rede 'x', 'telegram', 'whatsapp' ou outra (Instagram, Facebook, LinkedIn: abre o menu Compartilhar).", schema(JSONObject().put("rede", str()).put("texto", str()), "rede", "texto")))
             .put(tool("abrir", "Abre um app pelo nome (Spotify, Instagram, Câmera...) ou um link.", schema(JSONObject().put("app_ou_link", str()), "app_ou_link")))

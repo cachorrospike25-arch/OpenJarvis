@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -26,6 +29,7 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -46,6 +50,7 @@ class MainActivity : Activity() {
     private var keyDialog: AlertDialog? = null
     private var pendingConfirm: Confirmation? = null
     private var listenWhenReady = false
+    private var attachment: Attachment? = null
 
     private val cyan = Color.rgb(34, 211, 238)
 
@@ -66,7 +71,7 @@ class MainActivity : Activity() {
         if (savedInstanceState == null) {
             addBubble("Olá! Toque na esfera e fale, ou escreva aqui embaixo. Experimente: “tenho mensagem nova?”", mine = false, note = true)
             askStartupPermissions()
-            listenWhenReady = isVoiceLaunch(intent) || prefs.getBoolean("ouvir_ao_abrir", true)
+            listenWhenReady = !receiveShared(intent) && (isVoiceLaunch(intent) || prefs.getBoolean("ouvir_ao_abrir", true))
         }
     }
 
@@ -83,6 +88,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (receiveShared(intent)) return
         if (isVoiceLaunch(intent) && !thinking) startListening()
     }
 
@@ -103,6 +109,71 @@ class MainActivity : Activity() {
 
     private fun isVoiceLaunch(i: Intent?) =
         i?.action == Intent.ACTION_ASSIST || i?.action == Intent.ACTION_VOICE_COMMAND
+
+    // ------------------------------------------------------- shared content
+
+    /** Share > Jarvis from any app: keep the text or print for the next question. */
+    private fun receiveShared(i: Intent?): Boolean {
+        if (i?.action != Intent.ACTION_SEND) return false
+        val text = i.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+        val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
+            i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            i.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        if (text == null && uri == null) return false
+        // Consume the intent so a rotation or a return does not receive it twice.
+        setIntent(Intent(Intent.ACTION_MAIN))
+        status.text = "Recebendo…"
+        Thread {
+            val image = uri?.let { loadImage(it) }
+            runOnUiThread { onShared(text, image, failedImage = uri != null && image == null) }
+        }.start()
+        return true
+    }
+
+    private fun onShared(text: String?, image: String?, failedImage: Boolean) {
+        if (text == null && image == null) {
+            addBubble("Não consegui abrir o que você compartilhou.", mine = false, note = true)
+            setState(OrbView.State.IDLE)
+            return
+        }
+        attachment = Attachment(text, image)
+        val label = when {
+            image != null && text != null -> "📎 Print e texto recebidos"
+            image != null -> "📎 Print recebido"
+            else -> "📎 " + text!!.take(280) + if (text.length > 280) "…" else ""
+        }
+        addBubble(label, mine = true)
+        if (failedImage) addBubble("Não consegui abrir a imagem; fiquei só com o texto.", mine = false, note = true)
+        addBubble("Recebi. O que você quer que eu faça com isso? Ex.: “resume”, “o que responder?”", mine = false, note = true)
+        if (key().isEmpty()) return
+        setState(OrbView.State.SPEAKING)
+        voice.speak("Recebi. O que você quer que eu faça com isso?") {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening() else setState(OrbView.State.IDLE)
+        }
+    }
+
+    /** Shared image -> JPEG of at most 1568 px on the long side, base64. */
+    private fun loadImage(uri: Uri): String? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1568) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: return@runCatching null
+        val scale = minOf(1f, 1568f / maxOf(bitmap.width, bitmap.height))
+        val sized = if (scale < 1f) {
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true)
+        } else {
+            bitmap
+        }
+        val out = ByteArrayOutputStream()
+        sized.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }.getOrNull()
 
     // -------------------------------------------------------------------- UI
 
@@ -355,9 +426,11 @@ class MainActivity : Activity() {
         thinking = true
         voice.stopSpeaking()
         setState(OrbView.State.THINKING)
+        val shared = attachment
+        attachment = null
         worker.execute {
             val answer = try {
-                brain.ask(text)
+                brain.ask(text, shared)
             } catch (e: ClaudeError) {
                 brain.reset()
                 e.message ?: "Algo deu errado."
@@ -387,6 +460,7 @@ class MainActivity : Activity() {
     private fun newConversation() {
         voice.stopSpeaking()
         voice.cancelListening()
+        attachment = null
         worker.execute { brain.reset() }
         chat.removeAllViews()
         addBubble("Nova conversa. Do que você precisa?", mine = false, note = true)
@@ -458,7 +532,7 @@ class MainActivity : Activity() {
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, 1, 0, "Nova conversa")
         popup.menu.add(0, 2, 1, "Chave do Claude")
-        popup.menu.add(0, 3, 2, "Ler notificações (ativar)")
+        popup.menu.add(0, 3, 2, "Mostrar uma mensagem ao Jarvis")
         popup.menu.add(0, 4, 3, "Permissões do celular")
         popup.menu.add(0, 5, 4, "Continuar ouvindo após responder").apply {
             isCheckable = true
@@ -477,7 +551,7 @@ class MainActivity : Activity() {
             when (item.itemId) {
                 1 -> newConversation()
                 2 -> showKeyDialog(force = true)
-                3 -> openNotificationAccess()
+                3 -> showShareHelp()
                 4 -> openAppSettings()
                 5 -> toggle("continuar")
                 6 -> toggle("ouvir_ao_abrir")
@@ -536,17 +610,21 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    fun offerNotificationAccess() {
+    private fun showShareHelp() {
         AlertDialog.Builder(this, R.style.Theme_Jarvis_Dialog)
-            .setTitle("Ler notificações")
-            .setMessage("Para eu ler suas notificações, ative o Jarvis na próxima tela e volte aqui.")
-            .setPositiveButton("Abrir") { _, _ -> openNotificationAccess() }
-            .setNegativeButton("Agora não", null)
-            .show()
-    }
+            .setTitle("Mostrar uma mensagem ao Jarvis")
+            .setMessage(
+                """
+                O Jarvis não lê suas mensagens sozinho: você escolhe o que mostrar.
 
-    private fun openNotificationAccess() {
-        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                • Texto: segure a mensagem (WhatsApp, SMS, e-mail…), toque em Compartilhar e escolha Jarvis. Ou copie e cole na caixa de texto.
+                • Print: tire um print da tela, toque em Compartilhar e escolha Jarvis.
+
+                Depois diga o que quer: “resume”, “o que eu respondo?”, “isso é golpe?”.
+                """.trimIndent(),
+            )
+            .setPositiveButton("Entendi", null)
+            .show()
     }
 
     private fun openAppSettings() {
@@ -559,8 +637,6 @@ class MainActivity : Activity() {
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE,
-            Manifest.permission.SEND_SMS,
-            Manifest.permission.READ_SMS,
             Manifest.permission.READ_CALENDAR,
             Manifest.permission.ACCESS_COARSE_LOCATION,
         ).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
@@ -585,10 +661,11 @@ class MainActivity : Activity() {
                 • Toque na esfera e fale. Toque de novo para interromper.
                 • Segure a esfera para começar uma conversa nova.
                 • Depois de responder, ele já escuta a continuação. Diga “obrigado” para encerrar.
-                • Antes de ligar, mandar SMS ou postar, ele pergunta. Responda “sim” ou toque no botão.
+                • Antes de ligar ou postar, ele pergunta. Responda “sim” ou toque no botão.
+                • Para ele ler uma mensagem ou um print: Compartilhar > Jarvis.
 
                 Exemplos:
-                “Tenho mensagem nova?”
+                (depois de compartilhar uma mensagem) “O que eu respondo?”
                 “Manda um WhatsApp pra minha mãe dizendo que chego às sete.”
                 “Liga pro João.”
                 “O que tenho na agenda hoje?”
