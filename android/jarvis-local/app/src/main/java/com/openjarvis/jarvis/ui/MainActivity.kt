@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,13 +20,16 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import com.openjarvis.jarvis.JarvisApp
 import com.openjarvis.jarvis.R
+import com.openjarvis.jarvis.core.ClaudeModels
 import com.openjarvis.jarvis.core.Conversation
+import com.openjarvis.jarvis.core.Picture
 import com.openjarvis.jarvis.core.Text
 import com.openjarvis.jarvis.core.YesNo
 import com.openjarvis.jarvis.llm.Files
@@ -48,6 +52,8 @@ class MainActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var mic: ImageButton
     private var setupCard: View? = null
+    private lateinit var attachedChip: TextView
+    private var attached: Picture? = null
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "jarvis-chat") }
@@ -66,8 +72,9 @@ class MainActivity : Activity() {
         if (!app.settings.welcomed) {
             app.settings.welcomed = true
             say(
-                "Oi! Eu sou o Jarvis. Funciono inteiro no seu celular: sem conta, sem pagar e sem mandar sua voz para a internet. " +
-                    "Primeiro, siga os passos abaixo uma vez.",
+                "Oi! Eu sou o Jarvis. Ouço e entendo sua voz aqui no celular, sem mandar o áudio para a internet. " +
+                    "Para pensar, uso a IA do próprio celular (grátis e offline) ou o Claude, da Anthropic, se você colocar uma chave da API " +
+                    "(bem mais esperto, lê prints e pesquisa na web; paga por uso). Primeiro, siga os passos abaixo uma vez.",
                 speak = false,
             )
         }
@@ -86,7 +93,7 @@ class MainActivity : Activity() {
         app.permissionAsker = { p -> runOnUiThread { requestPermissions(arrayOf(p), REQ_TOOL) } }
         Status.watch(statusWatcher)
         app.models.listen(modelWatcher)
-        app.models.preload()
+        app.preloadLocalModel()
         updateModelChip()
         refreshSetup()
         if (listenWhenReady) {
@@ -134,7 +141,10 @@ class MainActivity : Activity() {
             setTextColor(Ui.MUTED)
             setPadding(dp(10), dp(3), dp(10), dp(3))
             background = rounded(Ui.CARD, dp(10).toFloat())
-            setOnClickListener { startActivity(Intent(this@MainActivity, ModelActivity::class.java)) }
+            setOnClickListener {
+                val screen = if (app.brain.activeBrain() == "local") ModelActivity::class.java else ClaudeActivity::class.java
+                startActivity(Intent(this@MainActivity, screen))
+            }
         }
         top.addView(modelChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -164,6 +174,16 @@ class MainActivity : Activity() {
         }
         scroll = ScrollView(this).apply { addView(chat) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        attachedChip = TextView(this).apply {
+            text = "Imagem anexada à próxima mensagem · tocar para tirar"
+            textSize = 13f
+            setTextColor(Ui.ACCENT)
+            setPadding(dp(16), dp(6), dp(16), dp(2))
+            visibility = View.GONE
+            setOnClickListener { takeAttached() }
+        }
+        root.addView(attachedChip)
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -206,6 +226,7 @@ class MainActivity : Activity() {
     private fun menu(anchor: View) {
         val pop = PopupMenu(this, anchor)
         val items = listOf(
+            "Claude" to ClaudeActivity::class.java,
             "Memórias" to MemoriesActivity::class.java,
             "Habilidades" to SkillsActivity::class.java,
             "Conectores" to ConnectorsActivity::class.java,
@@ -224,20 +245,24 @@ class MainActivity : Activity() {
 
     private fun updateModelChip() {
         val installed = app.models.installed
+        val brain = app.brain.activeBrain()
         modelChip.text = when {
-            installed == null -> "sem modelo de IA"
+            brain == "claude" -> "Claude · " + ClaudeModels.of(app.settings.claudeModel).title
+            brain == null || installed == null -> "sem IA"
             app.models.state == ModelManager.State.LOADING -> "carregando IA…"
             app.models.state == ModelManager.State.FAILED -> "IA com problema"
             else -> installed.title.substringBefore(" (") + " · offline"
         }
-        modelChip.setTextColor(if (installed == null || app.models.state == ModelManager.State.FAILED) Ui.WARN else Ui.MUTED)
+        val trouble = brain == null || (brain == "local" && app.models.state == ModelManager.State.FAILED)
+        modelChip.setTextColor(if (trouble) Ui.WARN else Ui.MUTED)
     }
 
     /** The 3 steps to get started, shown until they are done. */
     private fun refreshSetup() {
         setupCard?.let { chat.removeView(it) }
         setupCard = null
-        val needModel = app.models.installed == null
+        val brain = app.brain.activeBrain()
+        val needModel = brain == null
         val needVosk = !Files.voskReady(this)
         val needWake = !app.settings.wakeEnabled
         if (!needModel && !needVosk && !needWake) return
@@ -247,11 +272,24 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(10), dp(14), dp(12))
         }
         card.label("Para começar (uma vez só, com Wi-Fi):", 15f, Ui.ACCENT, bold = true)
-        card.label((if (needModel) "1. Baixar a IA" else "✓ IA baixada") + " — Menu › Modelo de IA", 14f, if (needModel) Ui.TEXT else Ui.OK)
+        card.label(
+            when (brain) {
+                "claude" -> "✓ Cérebro: Claude"
+                "local" -> "✓ Cérebro: IA do celular"
+                else -> "1. Escolher o cérebro: a IA do celular (baixar, grátis) ou o Claude (chave da API)"
+            },
+            14f, if (needModel) Ui.TEXT else Ui.OK,
+        )
         card.label((if (needVosk) "2. Baixar o reconhecimento de voz (32 MB)" else "✓ Reconhecimento de voz baixado"), 14f, if (needVosk) Ui.TEXT else Ui.OK)
         card.label((if (needWake) "3. Ligar \"Ei, Jarvis\" com o app fechado" else "✓ Ouvindo \"Ei, Jarvis\""), 14f, if (needWake) Ui.TEXT else Ui.OK)
-        if (needModel || needVosk) card.button("Abrir Modelo de IA", primary = true) { startActivity(Intent(this, ModelActivity::class.java)) }
-        else card.button("Abrir Voz", primary = true) { startActivity(Intent(this, VoiceActivity::class.java)) }
+        when {
+            needModel -> card.buttons(
+                "Usar o Claude" to { _: View -> startActivity(Intent(this, ClaudeActivity::class.java)) },
+                "Baixar a IA do celular" to { _: View -> startActivity(Intent(this, ModelActivity::class.java)) },
+            )
+            needVosk -> card.button("Abrir Modelo de IA", primary = true) { startActivity(Intent(this, ModelActivity::class.java)) }
+            else -> card.button("Abrir Voz", primary = true) { startActivity(Intent(this, VoiceActivity::class.java)) }
+        }
         chat.addView(card, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         setupCard = card
     }
@@ -301,10 +339,19 @@ class MainActivity : Activity() {
             it.complete(text)
             return
         }
-        send(text)
+        send(text, takeAttached())
     }
 
-    private fun send(text: String) {
+    /** The picture waiting for the next message, if any (it goes once). */
+    private fun takeAttached(): Picture? {
+        val p = attached
+        attached = null
+        attachedChip.visibility = View.GONE
+        input.hint = "Escreva ou toque no microfone"
+        return p
+    }
+
+    private fun send(text: String, picture: Picture? = null) {
         if (busy) {
             toast("Espere eu terminar a resposta anterior.")
             return
@@ -315,7 +362,7 @@ class MainActivity : Activity() {
         showState(Status.State.THINKING)
         worker.execute {
             val answer = try {
-                app.brain.handle(text, conversation)
+                app.brain.handle(text, conversation, picture)
             } catch (t: Throwable) {
                 "Deu um erro aqui: ${t.message ?: t.javaClass.simpleName}."
             }
@@ -445,7 +492,7 @@ class MainActivity : Activity() {
                     pendingAsk?.let {
                         bubble(heard, mine = true)
                         it.complete(heard)
-                    } ?: send(heard)
+                    } ?: send(heard, takeAttached())
                 }
             }
         }
@@ -497,11 +544,8 @@ class MainActivity : Activity() {
                 val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
                 if (shared.isNotEmpty()) offerShared(shared)
             } else if (type.startsWith("image/")) {
-                say(
-                    "Recebi a imagem, mas nesta versão ainda não consigo ler prints sem internet. " +
-                        "Faça assim: na conversa, segure em cima da mensagem, toque em Copiar e depois compartilhe o texto comigo (ou cole aqui).",
-                    speak = false,
-                )
+                val uri = sharedImage(intent)
+                if (uri == null) say("Não consegui abrir a imagem.", speak = false) else receiveImage(uri)
             }
             intent.action = null
         }
@@ -527,6 +571,65 @@ class MainActivity : Activity() {
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
+    private fun sharedImage(intent: Intent): Uri? {
+        val extra = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+        }
+        return extra ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+    }
+
+    /** A print or photo shared with Jarvis: only Claude can read it. */
+    private fun receiveImage(uri: Uri) {
+        if (app.brain.activeBrain() != "claude") {
+            say(
+                "Recebi a imagem, mas a IA do celular não lê imagens. Para eu ler prints e fotos, coloque a chave do Claude em Menu › Claude. " +
+                    "Sem ele: na conversa, segure a mensagem, toque em Copiar e compartilhe o texto comigo (ou cole aqui).",
+                speak = false,
+            )
+            return
+        }
+        // Read it now, while Android still lets this screen open it.
+        Thread({
+            val shrunk = runCatching { Images.load(contentResolver, uri) }.getOrNull()
+            runOnUiThread {
+                if (shrunk == null) say("Não consegui abrir essa imagem.", speak = false) else offerPicture(shrunk)
+            }
+        }, "jarvis-imagem").start()
+    }
+
+    private fun offerPicture(shrunk: Images.Shrunk) {
+        val picture = shrunk.picture
+        chat.addView(ImageView(this).apply {
+            setImageBitmap(shrunk.thumb)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Imagem compartilhada"
+        }, LinearLayout.LayoutParams(-2, dp(220)).apply {
+            gravity = Gravity.END
+            topMargin = dp(6)
+        })
+        chat.card {
+            label("O que eu faço com a imagem?", 15f, Ui.ACCENT, bold = true)
+            buttons(
+                "Descrever" to { _: View -> send(DESCRIBE, picture) },
+                "Resumir" to { _: View -> send(SUMMARIZE, picture) },
+            )
+            buttons(
+                "Sugerir resposta" to { _: View -> send(REPLY, picture) },
+                "Outra coisa" to { _: View ->
+                    attached = picture
+                    attachedChip.visibility = View.VISIBLE
+                    input.hint = "Pergunte sobre a imagem"
+                    input.requestFocus()
+                },
+            )
+        }
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
@@ -543,6 +646,9 @@ class MainActivity : Activity() {
         const val EXTRA_RUN_SKILL = "rodar_habilidade"
         private const val REQ_MIC = 1
         private const val REQ_TOOL = 2
+        private const val DESCRIBE = "Descreva esta imagem em poucas frases."
+        private const val SUMMARIZE = "Resuma em até duas frases o que esta imagem diz. Se for um print de conversa ou de texto, o conteúdo; se não, o que aparece nela."
+        private const val REPLY = "Isto é um print de uma conversa. Sugira uma resposta curta e educada para a última mensagem da outra pessoa."
 
         fun notificationsAllowed(activity: Activity): Boolean =
             Build.VERSION.SDK_INT < 33 || activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

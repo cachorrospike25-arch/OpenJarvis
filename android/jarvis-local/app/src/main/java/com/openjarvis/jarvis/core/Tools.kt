@@ -31,6 +31,26 @@ interface Tool {
     fun describe(args: JSONObject): String
 
     fun run(args: JSONObject): String
+
+    /** JSON Schema of the arguments, for Claude's tool definitions. */
+    fun schema(): JSONObject = Schemas.fromParams(params)
+}
+
+/** Builds the JSON Schema Claude sees for each tool. */
+object Schemas {
+    fun fromParams(params: List<Param>): JSONObject {
+        val props = JSONObject()
+        for (p in params) {
+            val s = JSONObject()
+            if (p.type in setOf("string", "integer", "number", "boolean", "array", "object")) s.put("type", p.type)
+            if (p.description.isNotBlank()) s.put("description", p.description)
+            props.put(p.name, s)
+        }
+        val schema = JSONObject().put("type", "object").put("properties", props)
+        val required = params.filter { it.required }.map { it.name }
+        if (required.isNotEmpty()) schema.put("required", JSONArray(required))
+        return schema
+    }
 }
 
 /** What the gate needs to know about a connector. */
@@ -50,10 +70,13 @@ class SimpleTool(
     override val kind: Kind = Kind.READ,
     override val confirm: Boolean = false,
     private val describeWith: (JSONObject) -> String = { "usar $name" },
+    /** A full JSON Schema when the flat parameter list is not enough (skills). */
+    private val fullSchema: JSONObject? = null,
     private val runWith: (JSONObject) -> String,
 ) : Tool {
     override fun describe(args: JSONObject) = describeWith(args)
     override fun run(args: JSONObject) = runWith(args)
+    override fun schema(): JSONObject = fullSchema?.let { JSONObject(it.toString()) } ?: Schemas.fromParams(params)
 }
 
 /** Checks a call's arguments against the tool's parameters. Returns problems in Portuguese. */

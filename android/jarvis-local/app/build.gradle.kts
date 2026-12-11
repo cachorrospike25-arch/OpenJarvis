@@ -69,6 +69,8 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.18.1@aar")
     // Wake word models run on ONNX Runtime (MIT).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // Claude (optional brain, only when the user adds an API key): official Anthropic SDK.
+    implementation("com.anthropic:anthropic-java:3.16.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")

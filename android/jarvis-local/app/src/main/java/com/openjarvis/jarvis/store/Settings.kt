@@ -1,8 +1,9 @@
 package com.openjarvis.jarvis.store
 
 import android.content.Context
+import com.openjarvis.jarvis.core.ClaudeModels
 
-/** Plain switches and choices (nothing personal here). */
+/** Switches and choices. The only secret here, the Claude key, is stored encrypted. */
 class Settings(context: Context) {
     private val p = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
@@ -41,6 +42,25 @@ class Settings(context: Context) {
     var threads: Int
         get() = p.getInt("threads", 0)
         set(v) = p.edit().putInt("threads", v).apply()
+
+    /** Which brain answers: "local", "claude" or "auto" (core/Claude.kt, BrainMode). */
+    var brainMode: String
+        get() = p.getString("modo_cerebro", "auto") ?: "auto"
+        set(v) = p.edit().putString("modo_cerebro", v).apply()
+
+    var claudeModel: String
+        get() = p.getString("modelo_claude", ClaudeModels.DEFAULT) ?: ClaudeModels.DEFAULT
+        set(v) = p.edit().putString("modelo_claude", v).apply()
+
+    /** Claude may search the web (news, weather, prices). */
+    var webSearch: Boolean
+        get() = p.getBoolean("busca_web", true)
+        set(v) = p.edit().putBoolean("busca_web", v).apply()
+
+    /** The Claude API key, already encrypted with the Keystore key (never stored in the clear). */
+    var claudeKeySealed: String?
+        get() = p.getString("chave_claude", null)
+        set(v) = p.edit().putString("chave_claude", v).apply()
 
     /** Shown once: the welcome and the honest list of limits. */
     var welcomed: Boolean

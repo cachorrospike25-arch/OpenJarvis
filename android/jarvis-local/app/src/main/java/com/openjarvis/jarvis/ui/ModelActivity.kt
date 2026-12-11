@@ -38,6 +38,11 @@ class ModelActivity : Activity() {
             14f, Ui.MUTED,
         )
         page.label("Baixe com Wi-Fi e o celular na tomada. O download continua de onde parou se cair.", 14f, Ui.MUTED)
+        page.label(
+            "Usa o Claude? Então a IA do celular é opcional: no modo Automático ela responde quando não há internet. " +
+                "O modelo de voz é necessário de qualquer jeito, porque eu entendo sua voz aqui no celular.",
+            14f, Ui.ACCENT,
+        )
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
         page.addView(progress, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         progressText = page.label("", 13f, Ui.MUTED)

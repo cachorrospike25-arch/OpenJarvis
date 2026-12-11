@@ -38,7 +38,7 @@ class ConnectorsActivity : Activity() {
         page.addView(list)
         page.label(
             "Login com OAuth (\"Entrar com Google\" etc.) ainda não está nesta versão: use serviços que aceitam um token ou chave de API. " +
-                "Os conectores são a única parte que usa a internet, e só para o endereço que você colocou.",
+                "Cada conector usa a internet só para falar com o endereço que você colocou.",
             13f, Ui.MUTED, top = 18,
         )
         refresh()

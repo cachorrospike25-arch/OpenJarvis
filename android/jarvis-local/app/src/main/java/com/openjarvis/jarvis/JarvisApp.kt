@@ -11,6 +11,9 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings as AndroidSettings
 import com.openjarvis.jarvis.core.Brain
+import com.openjarvis.jarvis.core.BrainMode
+import com.openjarvis.jarvis.core.ClaudeEngine
+import com.openjarvis.jarvis.core.ClaudeSettings
 import com.openjarvis.jarvis.core.ConnectorConfig
 import com.openjarvis.jarvis.core.ConnectorTool
 import com.openjarvis.jarvis.core.Gate
@@ -33,6 +36,7 @@ import com.openjarvis.jarvis.tools.PhoneTools
 import com.openjarvis.jarvis.ui.SkillsActivity
 import com.openjarvis.jarvis.voice.Ears
 import com.openjarvis.jarvis.voice.Speaker
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
@@ -47,6 +51,8 @@ class JarvisApp : Application() {
     lateinit var skills: SkillBook
         private set
     lateinit var brain: Brain
+        private set
+    lateinit var claude: ClaudeEngine
         private set
     lateinit var models: ModelManager
         private set
@@ -78,7 +84,13 @@ class JarvisApp : Application() {
         JarvisTools.register(registry, db.memories, skills, gate, ::skillProposed)
         connectors = ConnectorHub(this)
         connectors.refreshTools()
-        brain = Brain({ models.get() }, registry, gate, db.memories, skills)
+        claude = ClaudeEngine({ claudeSettings() }, registry, gate, db.memories)
+        brain = Brain(
+            { models.get() }, registry, gate, db.memories, skills,
+            cloud = { claude },
+            mode = { BrainMode.of(settings.brainMode) },
+            hasLocalModel = { models.installed != null },
+        )
         // Prepare the instructions right after the model loads (on its own thread: no lock waits).
         models.onLoaded = { thread(name = "jarvis-aquecer") { runCatching { brain.warmUp() } } }
         SkillScheduler.reschedule(this)
@@ -118,8 +130,43 @@ class JarvisApp : Application() {
         )
     }
 
+    // ----------------------------------------------------------- Claude key
+
+    @Volatile
+    private var claudeKey: String? = null
+
+    @Volatile
+    private var claudeKeyRead = false
+
+    /** The Claude API key, decrypted once and kept in memory while the app runs. */
+    fun claudeKey(): String? {
+        if (!claudeKeyRead) {
+            claudeKey = settings.claudeKeySealed?.let { db.open(it) }?.takeIf { it.isNotBlank() }
+            claudeKeyRead = true
+        }
+        return claudeKey
+    }
+
+    fun setClaudeKey(key: String?) {
+        val k = key?.trim()?.takeIf { it.isNotEmpty() }
+        settings.claudeKeySealed = k?.let { db.seal(it) }
+        claudeKey = k
+        claudeKeyRead = true
+        claude.reset()
+    }
+
+    fun claudeSettings(): ClaudeSettings? = claudeKey()?.let {
+        ClaudeSettings(it, settings.claudeModel, settings.webSearch, TimeZone.getDefault().id)
+    }
+
+    /** Loads the phone's model in advance only when it is the brain in use. */
+    fun preloadLocalModel() {
+        if (brain.activeBrain() == "local") models.preload()
+    }
+
     /** Erases everything Jarvis learned and stored on this phone. */
     fun wipeAll() {
+        setClaudeKey(null)
         brain.forgetModel()
         db.wipe()
         Keys.destroy()

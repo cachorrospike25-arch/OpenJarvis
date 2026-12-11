@@ -125,7 +125,7 @@ class JarvisService : Service() {
 
     private fun startListening() {
         app.ears.prepare()
-        app.models.preload()
+        app.preloadLocalModel()
         app.ears.startWakeLoop { command -> worker.execute { conversation(command) } }
         Status.set(Status.Now(Status.State.IDLE))
     }

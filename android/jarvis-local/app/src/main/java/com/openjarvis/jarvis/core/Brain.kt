@@ -26,8 +26,8 @@ class ContextFullException : Exception("contexto cheio")
 
 /**
  * Decides what to do with what the user said: a skill phrase, the fast
- * path, or the local model with tools. Runs on a worker thread, one request
- * at a time.
+ * path, then Claude or the local model with tools, as the user chose.
+ * Runs on a worker thread, one request at a time.
  */
 class Brain(
     private val model: () -> ChatModel?,
@@ -35,6 +35,10 @@ class Brain(
     val gate: Gate,
     val memory: MemoryStore,
     val skills: SkillBook,
+    private val cloud: () -> CloudBrain? = { null },
+    private val mode: () -> BrainMode = { BrainMode.LOCAL },
+    /** Whether the local model is downloaded (without loading it). */
+    private val hasLocalModel: () -> Boolean = { true },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private var primedFor: String? = null
@@ -49,23 +53,62 @@ class Brain(
         current?.stop()
     }
 
+    /** Which brain will answer a free question now ("claude", "local" or null for none). */
+    fun activeBrain(): String? {
+        val c = cloud()?.takeIf { it.ready() }
+        return when (mode()) {
+            BrainMode.CLAUDE -> if (c != null) "claude" else null
+            BrainMode.AUTO -> if (c != null) "claude" else if (hasLocalModel()) "local" else null
+            BrainMode.LOCAL -> if (hasLocalModel()) "local" else null
+        }
+    }
+
     @Synchronized
-    fun handle(input: String, conversation: Conversation): String {
-        val text = input.trim()
-        if (text.isEmpty()) return ""
+    fun handle(input: String, conversation: Conversation, picture: Picture? = null): String {
+        val text = input.trim().ifEmpty { if (picture != null) "O que tem nesta imagem?" else return "" }
 
-        phraseSkill(text)?.let { return runSkill(it, conversation) }
+        if (picture == null) {
+            phraseSkill(text)?.let { return runSkill(it, conversation) }
 
-        when (val route = Router.route(text, clock())) {
-            is Router.Route.Answer -> return route.text
-            is Router.Route.Call -> tools[route.tool]?.let { return gate.execute(it, route.args, conversation).text }
-            Router.Route.NewConversation -> {
-                primedFor?.let { _ -> model()?.let { startConversation(it) } }
-                return "Pronto, começamos uma conversa nova."
+            when (val route = Router.route(text, clock())) {
+                is Router.Route.Answer -> return route.text
+                is Router.Route.Call -> tools[route.tool]?.let { return gate.execute(it, route.args, conversation).text }
+                Router.Route.NewConversation -> {
+                    cloud()?.reset()
+                    primedFor?.let { _ -> model()?.let { startConversation(it) } }
+                    return "Pronto, começamos uma conversa nova."
+                }
+                null -> Unit
             }
-            null -> Unit
         }
 
+        val c = cloud()?.takeIf { it.ready() }
+        when (mode()) {
+            BrainMode.CLAUDE -> return askCloud(c ?: return NO_KEY, text, picture, conversation).getOrElse { it.message ?: NO_KEY }
+            BrainMode.AUTO -> if (c != null) {
+                val answer = askCloud(c, text, picture, conversation)
+                answer.getOrNull()?.let { return it }
+                val e = answer.exceptionOrNull() as? CloudUnavailable
+                if (e == null || !e.canFallBack || picture != null || !hasLocalModel()) {
+                    return answer.exceptionOrNull()?.message ?: "Não consegui falar com o Claude."
+                }
+                // Claude can't answer right now: the phone's own model takes over.
+                if (!e.offline) conversation.note("${e.message} Vou responder com a IA do celular.")
+            }
+            BrainMode.LOCAL -> Unit
+        }
+        if (picture != null) return NO_VISION
+        return askLocal(text, conversation)
+    }
+
+    private fun askCloud(c: CloudBrain, text: String, picture: Picture?, conversation: Conversation): Result<String> =
+        try {
+            Result.success(c.think(text, picture, conversation))
+        } catch (e: CloudUnavailable) {
+            Result.failure(e)
+        }
+
+    private fun askLocal(text: String, conversation: Conversation): String {
         val m = model() ?: return NO_MODEL
         current = m
         try {
@@ -198,13 +241,45 @@ class Brain(
         const val MAX_ROUNDS = 4
         const val MAX_TURNS = 12
         const val IDLE_RESET_MS = 10 * 60 * 1000L
-        const val NO_MODEL = "Ainda não baixei o modelo de IA. Toque em Menu, Modelo de IA, para baixar uma vez. " +
-            "Até lá eu entendo hora, data, lanterna, alarme, timer, volume e bateria."
+        const val NO_MODEL = "Ainda não tenho um cérebro para isso. Baixe a IA do celular em Menu, Modelo de IA, " +
+            "ou coloque sua chave do Claude em Menu, Claude. Até lá eu entendo hora, data, lanterna, alarme, timer, volume e bateria."
+        const val NO_KEY = "Para usar o Claude, coloque sua chave em Menu, Claude."
+        const val NO_VISION = "A IA do celular não lê imagens. Para eu ler prints e fotos, ligue o Claude em Menu, Claude."
     }
 }
 
 /** Jarvis's own tools: learning facts and proposing skills. */
 object JarvisTools {
+    /** The recipe format of a skill (core/Skills.kt), for Claude. */
+    fun skillSchema(): JSONObject = JSONObject(
+        """
+{"type": "object",
+ "properties": {
+  "nome": {"type": "string", "description": "Nome curto da habilidade."},
+  "descricao": {"type": "string", "description": "Uma frase sobre o que ela faz."},
+  "gatilho": {"type": "object",
+   "description": "Quando ela roda.",
+   "properties": {
+    "tipo": {"type": "string", "enum": ["frase", "horario", "evento"]},
+    "valor": {"type": "string", "description": "frase: o que o usuário diz (3 a 80 letras); horario: HH:MM; evento: um de ${Grammar.EVENTS.joinToString(", ")}."},
+    "dias": {"type": "string", "enum": ["todos", "uteis", "fim_de_semana"], "description": "Só para horario."}
+   },
+   "required": ["tipo", "valor"]},
+  "passos": {"type": "array", "minItems": 1, "maxItems": ${Skills.MAX_STEPS},
+   "description": "Em ordem. Cada passo tem \"dizer\" (uma frase) OU \"ferramenta\" com \"args\".",
+   "items": {"type": "object",
+    "properties": {
+     "dizer": {"type": "string"},
+     "ferramenta": {"type": "string", "description": "Nome de uma das ferramentas do Jarvis (nunca criar_habilidade)."},
+     "args": {"type": "object"},
+     "confirmar": {"type": "boolean", "description": "Perguntar antes deste passo. Passos que mudam algo sempre perguntam."},
+     "falar_resultado": {"type": "boolean"}
+    }}}
+ },
+ "required": ["nome", "gatilho", "passos"]}
+""".trimIndent(),
+    )
+
     fun register(
         registry: ToolRegistry,
         memory: MemoryStore,
@@ -238,6 +313,7 @@ object JarvisTools {
                 "Cria uma habilidade (rotina) com gatilho e passos; o usuário precisa aprovar.",
                 listOf(Param("nome", "string", required = true), Param("gatilho", "object", required = true), Param("passos", "array", required = true)),
                 describeWith = { "criar a habilidade \"${it.optString("nome")}\"" },
+                fullSchema = skillSchema(),
             ) { a ->
                 val checked = Skills.check(a, registry, gate)
                 val skill = checked.skill

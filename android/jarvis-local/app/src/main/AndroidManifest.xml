@@ -95,6 +95,7 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".ui.ClaudeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.MemoriesActivity" android:exported="false" />
         <activity android:name=".ui.SkillsActivity" android:exported="false" />
         <activity android:name=".ui.ConnectorsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
