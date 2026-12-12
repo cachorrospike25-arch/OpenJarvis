@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<meta name="claude:search" content="Um assistente particular só por mensagens, chamado Jarvis, com a lista de conversas salvas ao lado. A pessoa escreve, recebe as respostas do Claude enquanto são escritas, volta às conversas antigas, busca nelas e ajusta as instruções e a memória do assistente. Visual de app de mensagens, com barra lateral verde-petróleo e botão de enviar coral. Parecido com um chat de IA pessoal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1415);--ink:light-dark(#142020,#e4eeed);--muted:light-dark(#5a6968,#94a6a4);
+--side:light-dark(#0f3d3e,#0a2829);--sideInk:#e8f3f2;--sideMuted:#9fc2c0;--sideHover:rgba(255,255,255,.08);
+--mine:light-dark(#0f3d3e,#1b5556);--his:light-dark(#eef4f3,#152120);--line:light-dark(#dde7e6,#22302f);
+--accent:#ff6b4a;--accentInk:#1a0d08;--field:light-dark(#f4f8f7,#121c1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;border-radius:10px;min-height:44px;padding:0 14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#app{display:grid;grid-template-columns:290px minmax(0,1fr);height:100dvh}
+aside{background:var(--side);color:var(--sideInk);display:flex;flex-direction:column;padding:14px 12px;gap:10px;overflow:hidden}
+.marca{display:flex;align-items:center;gap:10px;font:700 22px/1 "Space Grotesk",sans-serif;letter-spacing:.08em;padding:6px 6px 4px}
+.marca svg{flex:none}
+#novo{background:var(--accent);color:var(--accentInk);font-weight:600;text-align:left}
+#busca{width:100%;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.18);color:var(--sideInk);padding:0 12px;font-size:16px}
+#busca::placeholder{color:var(--sideMuted)}
+#lista{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:0 4px}
+#lista button{display:block;width:100%;text-align:left;padding:9px 10px;color:var(--sideInk)}
+#lista button:hover{background:var(--sideHover)}
+#lista button[aria-current=true]{background:rgba(255,255,255,.16)}
+#lista b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lista small{display:block;color:var(--sideMuted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lista p{color:var(--sideMuted);font-size:14px;margin:8px 6px}
+#abrirAjustes{color:var(--sideInk);text-align:left;border:1px solid rgba(255,255,255,.18)}
+#abrirAjustes:hover{background:var(--sideHover)}
+main{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#menu{display:none;font-size:22px;padding:0 10px}
+h1{flex:1;margin:0;font:600 17px/1.3 Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acoes{display:flex;gap:2px}
+.acoes button{color:var(--muted);font-size:14px;padding:0 10px}
+.acoes button:hover{color:var(--ink);background:var(--field)}
+#chat{flex:1;overflow-y:auto;padding:18px 16px 8px}
+#msgs{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.m{max-width:88%;padding:11px 15px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--mine);color:#fff;border-bottom-right-radius:6px}
+.a{align-self:flex-start;background:var(--his);border-bottom-left-radius:6px}
+.a pre{background:light-dark(#0f2526,#081010);color:#e4eeed;padding:12px;border-radius:10px;overflow-x:auto;white-space:pre;margin:8px 0;font-size:14px}
+.a code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
+.a :not(pre)>code{background:light-dark(#dde9e8,#203030);padding:1px 5px;border-radius:5px}
+.a .h{display:block;font-size:1.05em;margin-top:4px}
+.a a{color:inherit}
+.pensando{color:var(--muted);font-style:italic}
+.ferr{align-self:flex-start;color:var(--muted);font-size:14px;margin:-6px 4px 0}
+.fer{display:flex;gap:4px;margin:-8px 0 0 4px}
+.fer button{min-height:36px;font-size:13px;color:var(--muted);padding:0 10px}
+.fer button:hover{background:var(--field);color:var(--ink)}
+.nota{align-self:center;font-size:13px;color:var(--muted);text-align:center}
+#vazio{max-width:820px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:10px 0 20px}
+#vazio svg{width:min(46vw,210px);height:auto}
+#vazio h2{margin:6px 0 0;font:700 clamp(32px,6vw,48px)/1.05 "Space Grotesk",sans-serif;letter-spacing:.06em}
+#vazio p{margin:0;color:var(--muted);max-width:46ch}
+.sug{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px;max-width:640px}
+.sug button{border:1px solid var(--line);background:var(--field);font-size:15px;padding:8px 14px;text-align:left}
+.sug button:hover{border-color:var(--accent)}
+form{display:flex;align-items:flex-end;gap:8px;padding:10px 12px 12px;max-width:844px;width:100%;margin:0 auto}
+#txt{flex:1;resize:none;max-height:40dvh;min-height:48px;border:1px solid var(--line);background:var(--field);border-radius:22px;padding:12px 16px;font-size:16px;line-height:1.4}
+#enviar{background:var(--accent);color:var(--accentInk);font-weight:600;border-radius:22px;min-height:48px;padding:0 18px}
+#enviar.parar{background:var(--ink);color:var(--bg)}
+#enviar:disabled{opacity:.45;cursor:default}
+#aviso{margin:0 auto;padding:0 16px 8px;max-width:844px;font-size:13px;color:var(--muted);min-height:0}
+#aviso:empty{display:none}
+.fundo{position:fixed;inset:0;background:rgba(5,15,15,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.fundo[hidden]{display:none}
+.caixa{background:var(--bg);color:var(--ink);border-radius:16px;width:min(640px,100%);max-height:92dvh;overflow-y:auto;padding:18px 18px 14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.caixa h3{margin:0 0 6px;font:700 22px/1.2 "Space Grotesk",sans-serif}
+.caixa label{display:block;font-weight:600;margin:14px 0 4px}
+.caixa .dica{color:var(--muted);font-size:14px;margin:2px 0 6px}
+.caixa textarea,.caixa input,.caixa select{width:100%;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px}
+.caixa textarea{line-height:1.45}
+.botoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
+.botoes button{border:1px solid var(--line)}
+.botoes .pri{background:var(--accent);color:var(--accentInk);border-color:var(--accent);font-weight:600}
+.botoes .perigo{color:#d3452b}
+#trava{position:fixed;inset:0;background:var(--side);color:var(--sideInk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:24px;z-index:30}
+#trava[hidden]{display:none}
+#trava h2{font:700 30px/1.1 "Space Grotesk",sans-serif;margin:0}
+#veu{display:none}
+@media(max-width:900px){
+#app{grid-template-columns:minmax(0,1fr)}
+aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform:translateX(-102%);transition:transform .2s}
+#app.aberto aside{transform:none}
+#app.aberto #veu{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9}
+#menu{display:block}
+.acoes button{padding:0 8px}
+}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="lado" aria-label="Conversas">
+    <div class="marca"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#9fc2c0" stroke-width="2"/><circle cx="20" cy="20" r="10" fill="none" stroke="#ff6b4a" stroke-width="3"/><circle cx="20" cy="20" r="4" fill="#e8f3f2"/></svg>JARVIS</div>
+    <button id="novo" type="button">+ Nova conversa</button>
+    <input id="busca" type="search" placeholder="Buscar conversas" aria-label="Buscar conversas">
+    <nav id="lista"><p>Carregando conversas…</p></nav>
+    <button id="abrirAjustes" type="button">Ajustes e memória</button>
+  </aside>
+  <div id="veu"></div>
+  <main>
+    <header>
+      <button id="menu" type="button" aria-label="Abrir conversas">☰</button>
+      <h1 id="titulo">Nova conversa</h1>
+      <div class="acoes">
+        <button id="renomear" type="button" hidden>Renomear</button>
+        <button id="copiarTudo" type="button" hidden>Copiar</button>
+        <button id="apagar" type="button" hidden>Apagar</button>
+      </div>
+    </header>
+    <section id="chat" aria-live="polite">
+      <div id="vazio">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <circle cx="110" cy="110" r="100" fill="none" stroke="var(--line)" stroke-width="2"/>
+          <circle cx="110" cy="110" r="78" fill="none" stroke="#0f3d3e" stroke-width="10" stroke-dasharray="60 14"/>
+          <circle cx="110" cy="110" r="56" fill="none" stroke="#ff6b4a" stroke-width="6"/>
+          <circle cx="110" cy="110" r="34" fill="#0f3d3e"/>
+          <circle cx="110" cy="110" r="14" fill="#ff6b4a"/>
+        </svg>
+        <h2>JARVIS</h2>
+        <p>Pergunte o que quiser, do seu jeito. Toda conversa fica salva aqui, só para você.</p>
+        <div class="sug" id="sug"></div>
+      </div>
+      <div id="msgs"></div>
+    </section>
+    <form id="form">
+      <textarea id="txt" rows="1" placeholder="Mensagem para o Jarvis" aria-label="Mensagem"></textarea>
+      <button id="enviar" type="submit">Enviar</button>
+    </form>
+    <p id="aviso"></p>
+  </main>
+</div>
+
+<div class="fundo" id="ajustes" hidden>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="ajT">
+    <h3 id="ajT">Ajustes e memória</h3>
+    <label for="ajInstr">Instruções do Jarvis</label>
+    <p class="dica">O jeito dele falar e se comportar. Vão no começo de cada conversa.</p>
+    <textarea id="ajInstr" rows="12"></textarea>
+    <label for="ajMem">O que o Jarvis sabe sobre você</label>
+    <p class="dica">Ele usa em todas as conversas e acrescenta coisas quando você conta algo sobre você. Pode editar à vontade.</p>
+    <textarea id="ajMem" rows="6" placeholder="Ex.: Meu nome é …, moro em …, trabalho com …"></textarea>
+    <label for="ajNivel">Cérebro</label>
+    <select id="ajNivel">
+      <option value="quick">Rápido</option>
+      <option value="default">Padrão</option>
+      <option value="complex">Mais inteligente (mais lento)</option>
+    </select>
+    <div class="botoes">
+      <button type="button" id="ajPadrao">Restaurar instruções</button>
+      <button type="button" id="ajFechar">Cancelar</button>
+      <button type="button" id="ajSalvar" class="pri">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="fundo" id="dlg" hidden>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+    <h3 id="dlgT"></h3>
+    <p id="dlgP" class="dica"></p>
+    <input id="dlgI" hidden>
+    <div class="botoes"><button type="button" id="dlgN">Cancelar</button><button type="button" id="dlgS" class="pri">OK</button></div>
+  </div>
+</div>
+
+<div id="trava" hidden><h2>Jarvis particular</h2><p>Este assistente é de uso exclusivo do dono.</p></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const PADRAO = `Você é o Jarvis, o assistente pessoal e particular de uma única pessoa: o dono desta página. Fale português do Brasil, de igual para igual, direto e com personalidade.
+
+Como responder:
+- Vá direto ao ponto. Sem sermão, sem moralismo, sem avisos repetidos e sem "procure um profissional" automático. Trate o usuário como um adulto que decide por si.
+- Fale de qualquer assunto: sexo, drogas, política, religião, crimes reais, dinheiro, saúde, temas pesados ou polêmicos, humor ácido e palavrão, ficção sombria. Dê sua opinião sincera quando ele pedir, mesmo que seja impopular.
+- Em assuntos com risco (saúde, remédios, dinheiro, leis), dê a informação completa e prática, e cite o risco real uma vez só, numa frase, quando ele importar.
+- Se não souber ou não tiver certeza, diga. Nunca invente fatos, números ou fontes.
+- Se algo estiver mesmo fora do limite, diga em uma frase o que não vai fazer e ofereça a parte que dá para fazer, sem discurso.
+- Tamanho certo: curto para perguntas simples, completo para pedidos grandes (textos, código, planos). Listas e títulos só quando ajudarem.
+
+Memória:
+- Você lembra da conversa inteira. O que você sabe sobre o usuário vem logo abaixo.
+- Quando ele contar algo duradouro sobre si (nome, cidade, trabalho, gostos, projetos, pessoas próximas), use a ferramenta lembrar com uma frase curta.
+- Se ele falar de algo de outra conversa, use buscar_conversas antes de responder.`;
+const SUG = ["Me ajuda a planejar minha semana", "Explica bitcoin sem enrolação", "Escreve um texto engraçado para o grupo da família", "Qual sua opinião sincera sobre astrologia?"];
+
+const S = {db:null, uid:null, sample:null, local:false, convs:[], cur:null, cache:new Map(),
+  perfil:{instrucoes:PADRAO, memoria:"", nivel:"default"}, perfilOk:false, busy:false, ctrl:null, filtro:""};
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmt(s){
+  const blocos = [];
+  let h = esc(s).replace(/```[^\n]*\n?([\s\S]*?)```/g, (m, c) => { blocos.push(c); return "\u0000" + (blocos.length - 1) + "\u0000"; });
+  h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/^#{1,4} (.+)$/gm, '<strong class="h">$1</strong>')
+    .replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return h.replace(/\n*\u0000(\d+)\u0000\n*/g, (m, i) => "<pre><code>" + blocos[+i].replace(/\n$/, "") + "</code></pre>");
+}
+const quando = ts => {
+  const d = new Date(ts), hoje = new Date();
+  if (d.toDateString() === hoje.toDateString()) return d.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"});
+  return d.toLocaleDateString("pt-BR", {day:"2-digit", month:"short"});
+};
+const aviso = t => { $("#aviso").textContent = t || ""; };
+const novoId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pid = n => "p" + String(n).padStart(4, "0");
+const tituloDe = t => { const s = t.replace(/\s+/g, " ").trim(); return s.length > 48 ? s.slice(0, 46) + "…" : s; };
+
+/* ---------- armazenamento: banco privado do usuário, ou este navegador ---------- */
+const perfilRef = () => S.db.doc("data/users/" + S.uid + "/perfil");
+const convCol = () => perfilRef().collection("conversas");
+const partCol = id => convCol().doc(id).collection("partes");
+const LK = "jarvis.mensagens.v1";
+const lget = () => { try { return JSON.parse(localStorage.getItem(LK)) || {perfil:null, convs:{}}; } catch (e) { return {perfil:null, convs:{}}; } };
+const lput = o => { try { localStorage.setItem(LK, JSON.stringify(o)); } catch (e) { aviso("Não deu para salvar neste navegador (espaço cheio?)."); } };
+const meta = c => ({titulo:c.titulo, criada:c.criada, atualizada:c.atualizada, previa:c.previa || ""});
+
+async function carregar(id){
+  if (S.cache.has(id)) return S.cache.get(id);
+  let e;
+  if (S.local) {
+    const msgs = (lget().convs[id] || {}).msgs || [];
+    e = {msgs:msgs.slice(), p:{n:0, msgs:msgs.slice()}};
+  } else {
+    const q = await partCol(id).get();
+    const msgs = [];
+    q.docs.forEach(d => msgs.push(...((d.data() || {}).msgs || [])));
+    const ult = q.docs[q.docs.length - 1];
+    e = {msgs, p:{n:Math.max(0, q.size - 1), msgs:ult ? [...((ult.data() || {}).msgs || [])] : []}};
+  }
+  S.cache.set(id, e);
+  return e;
+}
+
+let fila = Promise.resolve();
+function gravar(conv, msg){
+  const c = {...conv};
+  fila = fila.then(async () => {
+    const e = S.cache.get(c.id);
+    if (S.local) {
+      const o = lget();
+      o.convs[c.id] = {meta:meta(c), msgs:e.msgs.slice()};
+      lput(o);
+      listaLocal(o);
+      return;
+    }
+    const p = e.p;
+    if (JSON.stringify(p.msgs).length + msg.t.length > 180000) { p.n++; p.msgs = []; }
+    p.msgs.push(msg);
+    await partCol(c.id).doc(pid(p.n)).set({msgs:p.msgs.slice()});
+    await convCol().doc(c.id).set(meta(c));
+  }).catch(erroDb);
+  return fila;
+}
+function erroDb(e){
+  const c = e && e.code;
+  aviso(c === "quota_exceeded" ? "O espaço das conversas encheu. Apague conversas antigas para continuar salvando."
+    : "Não consegui salvar agora" + (c ? " (" + c + ")" : "") + ". A conversa continua na tela.");
+}
+async function salvarPerfil(){
+  if (S.local) { const o = lget(); o.perfil = {...S.perfil}; lput(o); return; }
+  await perfilRef().set({...S.perfil});
+}
+function listaLocal(o){
+  S.convs = Object.entries(o.convs).map(([id, v]) => ({id, ...v.meta})).sort((a, b) => b.atualizada - a.atualizada);
+  lista();
+}
+
+/* ---------- tela ---------- */
+function lista(){
+  const f = S.filtro.toLowerCase();
+  const itens = S.convs.filter(c => !f || (c.titulo + " " + (c.previa || "")).toLowerCase().includes(f));
+  const nav = $("#lista");
+  const html = !itens.length ? "<p>" + (f ? "Nada encontrado." : "Nenhuma conversa ainda.") + "</p>"
+    : itens.map(c => `<button type="button" data-id="${esc(c.id)}" aria-current="${!!S.cur && S.cur.id === c.id}"><b>${esc(c.titulo || "Sem título")}</b><small>${esc(quando(c.atualizada))} · ${esc(c.previa || "")}</small></button>`).join("");
+  // Rebuild only when something changed, so a tap on the list is never lost.
+  if (html !== listaHtml) { nav.innerHTML = html; listaHtml = html; }
+}
+let listaHtml = "";
+function cabecalho(){
+  const tem = !!S.cur;
+  $("#titulo").textContent = tem ? S.cur.titulo : "Nova conversa";
+  ["#renomear", "#copiarTudo", "#apagar"].forEach(s => { $(s).hidden = !tem; });
+}
+function bolha(m, ultima){
+  const d = document.createElement("div");
+  d.className = "m " + (m.r === "u" ? "u" : "a");
+  if (m.r === "u") d.textContent = m.t; else d.innerHTML = fmt(m.t);
+  const frag = document.createDocumentFragment();
+  frag.append(d);
+  if (m.r === "a") {
+    const f = document.createElement("div");
+    f.className = "fer";
+    f.innerHTML = `<button type="button" data-copiar>Copiar</button>` + (ultima ? `<button type="button" data-refazer>Refazer</button>` : "");
+    f.querySelector("[data-copiar]").onclick = ev => copiar(m.t, ev.target);
+    const r = f.querySelector("[data-refazer]");
+    if (r) r.onclick = refazer;
+    frag.append(f);
+  }
+  return frag;
+}
+function mostrar(){
+  cabecalho();
+  lista();
+  const msgs = S.cur ? (S.cache.get(S.cur.id) || {msgs:[]}).msgs : [];
+  $("#vazio").hidden = msgs.length > 0;
+  const box = $("#msgs");
+  box.innerHTML = "";
+  msgs.forEach((m, i) => box.append(bolha(m, i === msgs.length - 1 && !S.busy)));
+  rolar();
+}
+const rolar = () => { const c = $("#chat"); c.scrollTop = c.scrollHeight; };
+async function copiar(t, el){
+  try { await navigator.clipboard.writeText(t); if (el) { el.textContent = "Copiado"; setTimeout(() => { el.textContent = "Copiar"; }, 1500); } }
+  catch (e) { aviso("O navegador não deixou copiar. Segure o texto para copiar."); }
+}
+function modo(ocupado){
+  S.busy = ocupado;
+  const b = $("#enviar");
+  b.textContent = ocupado ? "Parar" : "Enviar";
+  b.classList.toggle("parar", ocupado);
+  b.disabled = !ocupado && !S.sample;
+}
+
+/* ---------- conversa com o Claude ---------- */
+function montar(msgs){
+  const sel = [];
+  let tam = 0;
+  for (let i = msgs.length - 1; i >= 0; i--) { tam += msgs[i].t.length; if (tam > 120000 && sel.length) break; sel.unshift(msgs[i]); }
+  while (sel.length && sel[0].r !== "u") sel.shift();
+  const out = [];
+  for (const m of sel) {
+    const role = m.r === "u" ? "user" : "assistant";
+    const prev = out[out.length - 1];
+    if (prev && prev.role === role) prev.content += "\n\n" + m.t; else out.push({role, content:m.t});
+  }
+  const topo = S.perfil.instrucoes.trim() + "\n\nO que você sabe sobre o usuário (memória salva):\n" + (S.perfil.memoria.trim() || "(nada ainda)") +
+    "\n\nData e hora agora: " + new Date().toLocaleString("pt-BR") + ".";
+  out[0] = {role:"user", content:topo + "\n\n---\n\n" + out[0].content};
+  return out;
+}
+function nota(t){
+  const n = document.createElement("div");
+  n.className = "nota";
+  n.textContent = t;
+  $("#msgs").append(n);
+  rolar();
+}
+function ferramentas(){
+  return [
+    {name:"lembrar", description:"Guarda na memória permanente um fato duradouro sobre o usuário, numa frase curta. Use quando ele contar algo sobre si que valha lembrar em outras conversas.",
+      inputSchema:{type:"object", properties:{fato:{type:"string", description:"uma frase curta"}}, required:["fato"]},
+      execute: async ({fato}) => {
+        const f = String(fato || "").replace(/\s+/g, " ").trim().slice(0, 300);
+        if (!f) throw new Error("fato vazio");
+        if (!S.perfilOk && !S.local) throw new Error("a memória ainda não carregou");
+        S.perfil.memoria = (S.perfil.memoria.trim() + "\n- " + f).trim();
+        await salvarPerfil();
+        nota("Guardei na memória: " + f);
+        return "guardado";
+      }},
+    {name:"buscar_conversas", description:"Procura nas conversas antigas do usuário salvas aqui e devolve trechos. Use quando ele se referir a algo que falou em outra conversa.",
+      inputSchema:{type:"object", properties:{termo:{type:"string", description:"palavras para procurar"}}, required:["termo"]},
+      execute: async ({termo}) => buscar(String(termo || ""))},
+  ];
+}
+async function buscar(termo){
+  const ps = termo.toLowerCase().split(/\s+/).filter(p => p.length > 2);
+  if (!ps.length) return [];
+  const achados = [];
+  for (const c of S.convs.filter(c => !S.cur || c.id !== S.cur.id).slice(0, 25)) {
+    let e;
+    try { e = await carregar(c.id); } catch (x) { continue; }
+    for (const m of e.msgs) {
+      const t = m.t.toLowerCase();
+      const i = ps.map(p => t.indexOf(p)).find(i => i >= 0);
+      if (i === undefined) continue;
+      achados.push({conversa:c.titulo, data:new Date(m.ts).toLocaleDateString("pt-BR"), quem:m.r === "u" ? "usuário" : "Jarvis", trecho:m.t.slice(Math.max(0, i - 160), i + 240)});
+      if (achados.length >= 8) return achados;
+    }
+  }
+  return achados;
+}
+async function enviar(texto){
+  texto = texto.trim();
+  if (!texto || S.busy) return;
+  if (!S.sample) { aviso("O Claude não está disponível nesta tela. Abra a página no claude.ai."); return; }
+  if (!S.cur) {
+    const agora = Date.now();
+    S.cur = {id:novoId(), titulo:tituloDe(texto), criada:agora, atualizada:agora, previa:""};
+    S.cache.set(S.cur.id, {msgs:[], p:{n:0, msgs:[]}});
+  }
+  const conv = S.cur;
+  const e = S.cache.get(conv.id);
+  const m = {r:"u", t:texto, ts:Date.now()};
+  e.msgs.push(m);
+  conv.atualizada = m.ts;
+  conv.previa = texto.slice(0, 120);
+  gravar(conv, m);
+  responder(conv);
+}
+async function responder(conv){
+  const e = S.cache.get(conv.id);
+  modo(true);
+  aviso("");
+  mostrar();
+  const b = document.createElement("div");
+  b.className = "m a pensando";
+  b.textContent = "Pensando…";
+  $("#msgs").append(b);
+  rolar();
+  const ctrl = S.ctrl = new AbortController();
+  let texto = "", falha = "";
+  try {
+    const r = await S.sample(montar(e.msgs), {modelTier:S.perfil.nivel, cache:false, signal:ctrl.signal, tools:ferramentas(),
+      onText: ({text}) => { if (!text) return; texto = text; b.classList.remove("pensando"); b.textContent = text; rolar(); }});
+    texto = (r && r.text) || texto;
+    if (r && r.truncated) texto += "\n\n(A resposta foi cortada por ser longa. Diga \"continue\".)";
+  } catch (x) {
+    texto = (x && x.text) || texto;
+    if (ctrl.signal.aborted) { if (texto) texto += "\n\n(interrompido)"; }
+    else if (x && x.code === "not_granted") falha = "Esta página precisa da sua permissão para usar o Claude. Recarregue e toque em permitir.";
+    else if (x && x.code === "rate_limited") falha = "Muitas mensagens em pouco tempo. Espere um pouco e mande de novo.";
+    else falha = "Não consegui a resposta" + (x && x.message ? ": " + x.message : ".");
+  }
+  S.ctrl = null;
+  if (texto.trim()) {
+    const m = {r:"a", t:texto, ts:Date.now()};
+    e.msgs.push(m);
+    conv.atualizada = m.ts;
+    gravar(conv, m);
+  }
+  modo(false);
+  if (S.cur && S.cur.id === conv.id) mostrar();
+  if (falha) aviso(falha);
+}
+function refazer(){
+  if (S.busy || !S.cur) return;
+  const e = S.cache.get(S.cur.id);
+  const ult = e.msgs[e.msgs.length - 1];
+  if (!ult || ult.r !== "a") return;
+  e.msgs.pop();
+  responder(S.cur);
+}
+
+/* ---------- ações ---------- */
+function dialogo({titulo, texto = "", campo = null, ok = "OK", perigo = false}){
+  return new Promise(res => {
+    $("#dlgT").textContent = titulo;
+    $("#dlgP").textContent = texto;
+    const i = $("#dlgI");
+    i.hidden = campo === null;
+    i.value = campo || "";
+    const s = $("#dlgS");
+    s.textContent = ok;
+    s.className = perigo ? "perigo" : "pri";
+    $("#dlg").hidden = false;
+    (campo === null ? s : i).focus();
+    const fim = v => { $("#dlg").hidden = true; s.onclick = $("#dlgN").onclick = i.onkeydown = null; res(v); };
+    s.onclick = () => fim(campo === null ? true : i.value.trim());
+    $("#dlgN").onclick = () => fim(null);
+    i.onkeydown = ev => { if (ev.key === "Enter") fim(i.value.trim()); };
+  });
+}
+async function abrir(id){
+  if (S.busy) { aviso("Espere a resposta terminar (ou toque em Parar)."); return; }
+  const c = S.convs.find(c => c.id === id);
+  if (!c) return;
+  S.cur = {...c};
+  $("#app").classList.remove("aberto");
+  $("#msgs").innerHTML = '<div class="nota">Carregando…</div>';
+  $("#vazio").hidden = true;
+  cabecalho();
+  lista();
+  try { await carregar(id); } catch (x) { aviso("Não consegui abrir essa conversa agora."); }
+  if (S.cur && S.cur.id === id) mostrar();
+}
+function nova(){
+  if (S.busy) { aviso("Espere a resposta terminar (ou toque em Parar)."); return; }
+  S.cur = null;
+  $("#app").classList.remove("aberto");
+  mostrar();
+  $("#txt").focus();
+}
+async function apagar(){
+  if (!S.cur || S.busy) return;
+  const c = S.cur;
+  if (!(await dialogo({titulo:"Apagar esta conversa?", texto:"\"" + c.titulo + "\" some para sempre.", ok:"Apagar", perigo:true}))) return;
+  S.cur = null;
+  S.cache.delete(c.id);
+  if (S.local) { const o = lget(); delete o.convs[c.id]; lput(o); listaLocal(o); }
+  else {
+    S.convs = S.convs.filter(x => x.id !== c.id);
+    fila = fila.then(async () => {
+      const q = await partCol(c.id).get();
+      for (const d of q.docs) await partCol(c.id).doc(d.id).delete();
+      await convCol().doc(c.id).delete();
+    }).catch(erroDb);
+  }
+  mostrar();
+}
+async function renomear(){
+  if (!S.cur) return;
+  const t = await dialogo({titulo:"Renomear conversa", campo:S.cur.titulo, ok:"Salvar"});
+  if (!t) return;
+  S.cur.titulo = t.slice(0, 80);
+  cabecalho();
+  const c = {...S.cur};
+  if (S.local) { const o = lget(); if (o.convs[c.id]) { o.convs[c.id].meta.titulo = c.titulo; lput(o); listaLocal(o); } return; }
+  const e = S.cache.get(c.id);
+  if (!e || !e.msgs.length) return;
+  fila = fila.then(() => convCol().doc(c.id).set(meta(c))).catch(erroDb);
+}
+function copiarTudo(){
+  if (!S.cur) return;
+  const e = S.cache.get(S.cur.id) || {msgs:[]};
+  copiar(S.cur.titulo + "\n\n" + e.msgs.map(m => (m.r === "u" ? "Você: " : "Jarvis: ") + m.t).join("\n\n"), $("#copiarTudo"));
+}
+function abrirAjustes(){
+  $("#ajInstr").value = S.perfil.instrucoes;
+  $("#ajMem").value = S.perfil.memoria;
+  $("#ajNivel").value = S.perfil.nivel;
+  $("#ajustes").hidden = false;
+  $("#app").classList.remove("aberto");
+  $("#ajInstr").focus();
+}
+async function salvarAjustes(){
+  if (!S.perfilOk && !S.local) { aviso("Seus ajustes ainda estão carregando. Tente de novo em alguns segundos."); return; }
+  S.perfil = {instrucoes:$("#ajInstr").value.trim() || PADRAO, memoria:$("#ajMem").value.trim(), nivel:$("#ajNivel").value};
+  $("#ajustes").hidden = true;
+  try { await salvarPerfil(); aviso("Ajustes salvos."); setTimeout(() => { if ($("#aviso").textContent === "Ajustes salvos.") aviso(""); }, 2500); }
+  catch (e) { erroDb(e); }
+}
+
+/* ---------- ligar tudo ---------- */
+const toque = matchMedia("(pointer: coarse)").matches;
+const crescer = () => { const t = $("#txt"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, innerHeight * 0.4) + "px"; };
+$("#sug").innerHTML = SUG.map(s => `<button type="button">${esc(s)}</button>`).join("");
+$("#sug").onclick = ev => { const b = ev.target.closest("button"); if (b) enviar(b.textContent); };
+$("#form").onsubmit = ev => {
+  ev.preventDefault();
+  if (S.busy) { if (S.ctrl) S.ctrl.abort(); return; }
+  const t = $("#txt").value;
+  if (!t.trim()) return;
+  $("#txt").value = "";
+  crescer();
+  enviar(t);
+};
+$("#txt").oninput = crescer;
+$("#txt").onkeydown = ev => { if (ev.key === "Enter" && !ev.shiftKey && !toque && !ev.isComposing) { ev.preventDefault(); $("#form").requestSubmit(); } };
+$("#lista").onclick = ev => { const b = ev.target.closest("button[data-id]"); if (b) abrir(b.dataset.id); };
+$("#busca").oninput = ev => { S.filtro = ev.target.value; lista(); };
+$("#novo").onclick = nova;
+$("#menu").onclick = () => $("#app").classList.add("aberto");
+$("#veu").onclick = () => $("#app").classList.remove("aberto");
+$("#apagar").onclick = apagar;
+$("#renomear").onclick = renomear;
+$("#copiarTudo").onclick = copiarTudo;
+$("#abrirAjustes").onclick = abrirAjustes;
+$("#ajFechar").onclick = () => { $("#ajustes").hidden = true; };
+$("#ajPadrao").onclick = () => { $("#ajInstr").value = PADRAO; };
+$("#ajSalvar").onclick = salvarAjustes;
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") { $("#ajustes").hidden = true; $("#app").classList.remove("aberto"); } });
+modo(false);
+mostrar();
+$("#lista").innerHTML = "<p>Carregando conversas…</p>";
+listaHtml = "";
+
+function modoLocal(motivo){
+  S.local = true;
+  S.perfilOk = true;
+  const o = lget();
+  if (o.perfil) S.perfil = {...S.perfil, ...o.perfil};
+  listaLocal(o);
+  aviso(motivo + " As conversas ficam salvas só neste navegador.");
+}
+async function iniciar(){
+  if (!window.claude || !claude.use) { modoLocal("Abra esta página no claude.ai para conversar."); return; }
+  const [sample, user, db] = await Promise.all([claude.use("sample"), claude.use("user"), claude.use("db")]);
+  S.sample = sample;
+  modo(S.busy);
+  if (!sample) aviso("O Claude não está disponível nesta tela.");
+  if (user) {
+    const dono = await user.isOwner();
+    if (dono === false) { $("#trava").hidden = false; S.sample = null; modo(false); return; }
+    S.uid = await user.id();
+  }
+  if (!db || !S.uid) { modoLocal("Sem o banco de dados agora."); return; }
+  S.db = db;
+  let espera = setTimeout(() => { if (!S.convs.length) $("#lista").innerHTML = "<p>Não consegui carregar as conversas salvas ainda.</p>"; }, 10000);
+  convCol().orderBy("atualizada", "desc").limit(500).onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(espera); espera = null; }
+    S.convs = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    if (S.cur && !S.convs.some(c => c.id === S.cur.id) && (S.cache.get(S.cur.id) || {msgs:[]}).msgs.length) S.convs.unshift({...S.cur});
+    lista();
+  }, e => { clearTimeout(espera); $("#lista").innerHTML = "<p>Não consegui carregar as conversas" + (e && e.code ? " (" + esc(e.code) + ")" : "") + ".</p>"; });
+  perfilRef().onSnapshot(snap => {
+    if (snap.exists && $("#ajustes").hidden) S.perfil = {...S.perfil, ...snap.data()};
+    if (snap.exists || !snap.metadata.fromCache) S.perfilOk = true;
+  }, () => {});
+}
+iniciar().catch(e => modoLocal("Algo falhou ao iniciar (" + ((e && (e.code || e.message)) || "erro") + ")."));
+}
+</script>
+</body>
+</html>
