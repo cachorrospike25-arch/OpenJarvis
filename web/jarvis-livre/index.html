@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jarvis Livre</title>
-<meta name="description" content="Assistente pessoal por mensagens cuja IA roda dentro do próprio celular, sem Claude e sem servidor. Conversas salvas e criptografadas no aparelho.">
+<title>Jarvis</title>
+<meta name="description" content="Assistente pessoal que se instala pelo Chrome: IA dentro do próprio celular, voz, pesquisa, previsão do tempo, timer, lanterna, apps e logins guardados. Sem Claude e sem servidor.">
 <meta name="theme-color" content="#0f3d3e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -128,6 +128,30 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
 .modelos em{font-style:normal;color:var(--accent);font-size:13px;font-weight:600}
 #ajLimpar{margin-top:8px;border:1px solid var(--line);color:var(--muted);font-size:14px}
 @media(prefers-reduced-motion:reduce){#barra i{transition:none}}
+#mic{flex:none;width:48px;min-height:48px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--field);display:flex;align-items:center;justify-content:center}
+#mic svg{width:22px;height:22px}
+#mic.ouvindo{background:var(--accent);border-color:var(--accent);color:var(--accentInk);animation:pulso 1.2s ease-in-out infinite}
+@keyframes pulso{50%{box-shadow:0 0 0 8px rgba(255,107,74,.25)}}
+@media(prefers-reduced-motion:reduce){#mic.ouvindo{animation:none}}
+.acoesM{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 2px}
+.acoesM button{border:1px solid var(--accent);color:var(--ink);background:light-dark(#fff6f3,#22140f);font-weight:600;min-height:44px}
+#abrirLogins,#instalar{color:var(--sideInk);text-align:left;border:1px solid rgba(255,255,255,.18)}
+#instalar{background:var(--accent);color:var(--accentInk);border-color:var(--accent);font-weight:600}
+.liga{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:6px 0}
+.liga input{width:22px;height:22px;min-height:0;flex:none;margin-top:1px;accent-color:var(--accent)}
+.login{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.login b{display:block}
+.login small{display:block;color:var(--muted)}
+.lgB{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.lgB button{border:1px solid var(--line);min-height:40px;font-size:14px}
+#lgForm{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+.senhaL{display:flex;gap:8px}
+.senhaL input{flex:1}
+.senhaL button{border:1px solid var(--line)}
+#lgErro{color:#d3452b;min-height:1.2em;margin:4px 0 0}
+#lgNovo{background:var(--accent);color:var(--accentInk);font-weight:600;min-height:44px;margin-top:4px}
+#ajLogins{border:1px solid var(--line);min-height:44px}
+.liga input{padding:0;border:0}
 </style>
 <script>
 /* O service worker deixa o app abrir sem internet e liga o modo de várias linhas de processamento (mais rápido). */
@@ -148,7 +172,9 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     <button id="novo" type="button">+ Nova conversa</button>
     <input id="busca" type="search" placeholder="Buscar conversas" aria-label="Buscar conversas">
     <nav id="lista"><p>Carregando conversas…</p></nav>
-    <button id="abrirAjustes" type="button">Ajustes, memória e cérebro</button>
+    <button id="instalar" type="button" hidden>Instalar o Jarvis no celular</button>
+    <button id="abrirLogins" type="button">Logins guardados</button>
+    <button id="abrirAjustes" type="button">Ajustes, voz e cérebro</button>
     <button id="trancar" type="button">Trancar</button>
   </aside>
   <div id="veu"></div>
@@ -173,13 +199,14 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
           <circle cx="110" cy="110" r="14" fill="#ff6b4a"/>
         </svg>
         <h2>JARVIS</h2>
-        <p>A IA roda dentro do seu celular: sem Claude, sem servidor, e funciona sem internet depois de baixada. Tudo fica salvo aqui, criptografado.</p>
+        <p>A IA roda dentro do seu celular, sem Claude e sem servidor. Fale pelo microfone ou escreva: horas, previsão do tempo, pesquisa, timer, lanterna, abrir apps e seus logins. Tudo fica salvo aqui, criptografado.</p>
         <div class="sug" id="sug"></div>
       </div>
       <div id="msgs"></div>
     </section>
     <form id="form">
-      <textarea id="txt" rows="1" placeholder="Mensagem para o Jarvis" aria-label="Mensagem"></textarea>
+      <button id="mic" type="button" aria-label="Falar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <textarea id="txt" rows="1" placeholder="Fale ou escreva…" aria-label="Mensagem"></textarea>
       <button id="enviar" type="submit">Enviar</button>
     </form>
     <p id="aviso"></p>
@@ -195,6 +222,17 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     <label for="ajMem">O que ele sabe sobre você</label>
     <p class="dica">Vai junto em todas as conversas. Escreva "lembra que …" no chat para ele anotar aqui sozinho.</p>
     <textarea id="ajMem" rows="5" placeholder="Ex.: Meu nome é …, moro em …, trabalho com …"></textarea>
+    <label>Internet</label>
+    <label class="liga"><input type="checkbox" id="ajNet"><span>Deixar o Jarvis usar a internet para pesquisar (Wikipédia) e ver a previsão do tempo (Open-Meteo). Sem conta e sem chave.</span></label>
+    <label>Voz</label>
+    <p class="dica">Toque no microfone ao lado da caixa de mensagem. A voz é a do próprio Chrome, nada para instalar (o Chrome usa a internet para entender a fala).</p>
+    <label class="liga"><input type="checkbox" id="ajFalar"><span>Ler todas as respostas em voz alta (as perguntas feitas por voz ele sempre responde falando).</span></label>
+    <label class="liga"><input type="checkbox" id="ajMaos"><span>Mãos livres: depois de responder falando, ele volta a ouvir sozinho.</span></label>
+    <label for="ajVpn">VPN</label>
+    <p class="dica">Escolha o app de VPN que você usa. Quando você disser "liga a VPN", o Jarvis abre ele.</p>
+    <select id="ajVpn"></select>
+    <label>Logins</label>
+    <button type="button" id="ajLogins">Abrir os logins guardados</button>
     <label>Cérebro</label>
     <p class="dica">Baixa uma vez e fica no celular. Quanto maior, mais esperto e mais lento. Use Wi-Fi para baixar.</p>
     <div class="modelos" id="ajModelos"></div>
@@ -204,6 +242,33 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
       <button type="button" id="ajFechar">Cancelar</button>
       <button type="button" id="ajSalvar" class="pri">Salvar</button>
     </div>
+  </div>
+</div>
+
+<div class="fundo" id="logins" hidden>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="lgT">
+    <h3 id="lgT">Logins guardados</h3>
+    <p class="dica">Criptografados com a sua senha do Jarvis, só neste celular. A IA nunca vê as senhas. No chat, diga "entra no Instagram com meu login".</p>
+    <div id="lgLista"></div>
+    <button type="button" id="lgNovo" class="pri">+ Adicionar login</button>
+    <div id="lgForm" hidden>
+      <input type="hidden" id="lgId">
+      <label for="lgApp">App ou site</label>
+      <input id="lgApp" placeholder="Ex.: Instagram" autocomplete="off">
+      <label for="lgSite">Endereço do site (opcional)</label>
+      <input id="lgSite" placeholder="Ex.: nubank.com.br" autocomplete="off" inputmode="url">
+      <label for="lgUser">Usuário ou e-mail</label>
+      <input id="lgUser" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="lgPass">Senha</label>
+      <div class="senhaL"><input id="lgPass" type="password" autocomplete="new-password"><button type="button" id="lgVer">Mostrar</button></div>
+      <p id="lgErro" role="alert"></p>
+      <div class="botoes">
+        <button type="button" id="lgApagar" class="perigo" hidden>Apagar</button>
+        <button type="button" id="lgCancelar">Cancelar</button>
+        <button type="button" id="lgSalvar" class="pri">Salvar</button>
+      </div>
+    </div>
+    <div class="botoes"><button type="button" id="lgFechar">Fechar</button></div>
   </div>
 </div>
 

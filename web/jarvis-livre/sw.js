@@ -2,8 +2,8 @@
    1. Keeps the app's own files so it opens without internet (the model itself is kept by wllama).
    2. Adds the two headers that let the browser use several processor threads (cross-origin isolation),
       which GitHub Pages cannot send by itself. */
-const CACHE = "jarvis-livre-v1";
-const ARQUIVOS = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./wllama/index.js", "./wllama/wllama.wasm"];
+const CACHE = "jarvis-livre-v2";
+const ARQUIVOS = ["./", "./index.html", "./app.js", "./ferramentas.js", "./manifest.webmanifest", "./icone-192.png", "./icone-512.png", "./wllama/index.js", "./wllama/wllama.wasm"];
 
 self.addEventListener("install", ev => {
   self.skipWaiting();
@@ -36,5 +36,15 @@ self.addEventListener("fetch", ev => {
       const r = await cache.match(req, {ignoreSearch:true}) || (req.mode === "navigate" ? await cache.match("./index.html") : null);
       return r ? isolar(r) : Response.error();
     }
+  })());
+});
+
+/* Timer notice: tapping it brings the Jarvis back. */
+self.addEventListener("notificationclick", ev => {
+  ev.notification.close();
+  ev.waitUntil((async () => {
+    const abertos = await self.clients.matchAll({type:"window", includeUncontrolled:true});
+    if (abertos.length) return abertos[0].focus();
+    return self.clients.openWindow("./");
   })());
 });
