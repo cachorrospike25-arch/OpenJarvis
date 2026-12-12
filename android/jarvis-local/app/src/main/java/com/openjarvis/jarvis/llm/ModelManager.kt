@@ -73,12 +73,15 @@ class ModelManager(private val context: Context, private val settings: Settings)
         val d = installed ?: return null
         set(State.LOADING)
         return try {
-            LlamaNative.ensureLoaded(context.applicationInfo.nativeLibraryDir)
+            // Safe mode (turned on by Guard after the app died while the AI worked): basic CPU code,
+            // 2 threads and half the context, so it fits and runs on any phone.
+            val safe = settings.safeMode
+            LlamaNative.ensureLoaded(context.applicationInfo.nativeLibraryDir, safe)
             val cores = Runtime.getRuntime().availableProcessors()
             // Big cores only: phones usually have 4 fast + 4 slow; slow ones slow everything down.
-            val threads = settings.threads.takeIf { it > 0 } ?: (cores / 2).coerceIn(2, 4)
+            val threads = if (safe) 2 else settings.threads.takeIf { it > 0 } ?: (cores / 2).coerceIn(2, 4)
             val cache = File(context.cacheDir, "llm").apply { mkdirs() }
-            val m = LocalModel(Files.file(context, d), cache, CONTEXT_TOKENS, threads)
+            val m = LocalModel(Files.file(context, d), cache, if (safe) CONTEXT_TOKENS / 2 else CONTEXT_TOKENS, threads, Guard.marker(context))
             model = m
             problem = null
             set(State.READY)

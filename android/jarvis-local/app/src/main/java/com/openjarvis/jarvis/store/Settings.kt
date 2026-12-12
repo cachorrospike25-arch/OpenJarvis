@@ -58,6 +58,16 @@ class Settings(context: Context) {
         set(v) = p.edit().putString("regras", v?.trim()?.ifEmpty { null }).apply()
 
     /** Package of the VPN app Jarvis opens for "liga a VPN" (null = Android's VPN settings). */
+    /** Time of the last process exit already reported (llm/Guard.kt). */
+    var lastExitSeen: Long
+        get() = p.getLong("ultimo_fechamento", 0L)
+        set(v) = p.edit().putLong("ultimo_fechamento", v).apply()
+
+    /** Turned on after the app died while the AI was working (see llm/Guard.kt). */
+    var safeMode: Boolean
+        get() = p.getBoolean("modo_seguro", false)
+        set(v) = p.edit().putBoolean("modo_seguro", v).apply()
+
     /** The first start already queued the AI and voice downloads (so a model the user deletes is not fetched again). */
     var autoSetupDone: Boolean
         get() = p.getBoolean("auto_ia", false)

@@ -76,6 +76,7 @@ class JarvisApp : Application() {
         super.onCreate()
         channels()
         settings = Settings(this)
+        com.openjarvis.jarvis.llm.Guard.install(this, settings)
         db = Db(this, Sealer { Keys.get() })
         gate = Gate(db.log)
         skills = SkillBook(db.skills)

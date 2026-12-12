@@ -12,14 +12,14 @@ object LlamaNative {
     private var loaded = false
 
     @Synchronized
-    fun ensureLoaded(nativeLibDir: String) {
+    fun ensureLoaded(nativeLibDir: String, safe: Boolean = false) {
         if (loaded) return
         System.loadLibrary("jarvis_llm")
-        init(nativeLibDir)
+        init(nativeLibDir, safe)
         loaded = true
     }
 
-    external fun init(nativeLibDir: String)
+    external fun init(nativeLibDir: String, safe: Boolean)
     external fun load(path: String, nCtx: Int, nThreads: Int): Long
     external fun free(handle: Long)
     external fun append(handle: Long, text: String): Int
@@ -41,19 +41,32 @@ object LlamaNative {
 class LocalModel(
     val file: File,
     private val cacheDir: File,
-    nCtx: Int,
+    private val nCtx: Int,
     threads: Int,
+    /** Exists only while the engine works: if the app dies, the next start knows the AI was the cause. */
+    private val marker: File? = null,
 ) : ChatModel, AutoCloseable {
-    private val handle: Long = LlamaNative.load(file.absolutePath, nCtx, threads)
+    private val handle: Long = guarded { LlamaNative.load(file.absolutePath, nCtx, threads) }
     private var seed = 1
 
     init {
         if (handle == 0L) throw IllegalStateException("Não consegui abrir o modelo ${file.name}. O arquivo pode estar incompleto.")
     }
 
+    private inline fun <T> guarded(block: () -> T): T {
+        runCatching { marker?.writeText("1") }
+        try {
+            return block()
+        } finally {
+            runCatching { marker?.delete() }
+        }
+    }
+
     @Synchronized
-    override fun prime(system: String) {
-        val key = sha(file.name + "|" + file.length() + "|" + system).take(24)
+    override fun prime(system: String) = guarded { primeNow(system) }
+
+    private fun primeNow(system: String) {
+        val key = sha(file.name + "|" + file.length() + "|" + nCtx + "|b64|" + system).take(24)
         val cache = File(cacheDir, "instrucoes-$key.bin")
         if (cache.exists() && LlamaNative.loadSnapshot(handle, cache.readBytes())) return
         LlamaNative.restoreSnapshot(handle)
@@ -78,11 +91,13 @@ class LocalModel(
 
     @Synchronized
     override fun append(role: Role, text: String) {
-        if (LlamaNative.append(handle, turn(role, text)) == -2) throw ContextFullException()
+        if (guarded { LlamaNative.append(handle, turn(role, text)) } == -2) throw ContextFullException()
     }
 
     @Synchronized
-    override fun send(role: Role, text: String, grammar: String): String {
+    override fun send(role: Role, text: String, grammar: String): String = guarded { sendNow(role, text, grammar) }
+
+    private fun sendNow(role: Role, text: String, grammar: String): String {
         // Thinking off: the assistant turn starts with an empty think block.
         val r = LlamaNative.append(handle, turn(role, text) + "<|im_start|>assistant\n<think>\n\n</think>\n\n")
         if (r == -2) throw ContextFullException()

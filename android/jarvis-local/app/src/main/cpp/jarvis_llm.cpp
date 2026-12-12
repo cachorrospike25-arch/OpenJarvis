@@ -122,13 +122,15 @@ Engine *engine(jlong handle) { return reinterpret_cast<Engine *>(handle); }
 extern "C" {
 
 JNIEXPORT void JNICALL
-Java_com_openjarvis_jarvis_llm_LlamaNative_init(JNIEnv *env, jobject, jstring native_lib_dir) {
+Java_com_openjarvis_jarvis_llm_LlamaNative_init(JNIEnv *env, jobject, jstring native_lib_dir, jboolean safe) {
     llama_log_set([](enum ggml_log_level level, const char *text, void *) {
         if (level >= GGML_LOG_LEVEL_ERROR) LOGE("%s", text);
     }, nullptr);
     const std::string dir = jstr(env, native_lib_dir);
     if (dir.empty()) {
         ggml_backend_load_all();
+    } else if (safe && ggml_backend_load((dir + "/libggml-cpu-android_armv8.0_1.so").c_str()) != nullptr) {
+        // Safe mode (after a crash): the most basic ARM code, which every 64-bit phone runs.
     } else {
         ggml_backend_load_all_from_path(dir.c_str());
     }
@@ -152,8 +154,10 @@ Java_com_openjarvis_jarvis_llm_LlamaNative_load(JNIEnv *env, jobject, jstring jp
     }
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = (uint32_t) n_ctx;
-    cp.n_batch = 256;
-    cp.n_ubatch = 256;
+    // 64 tokens per step: the work buffer is ~60 MB instead of ~250 MB (Qwen3.5 has a big vocabulary),
+    // which matters on 4 GB phones; reading the prompt gets only slightly slower.
+    cp.n_batch = 64;
+    cp.n_ubatch = 64;
     cp.n_threads = n_threads;
     cp.n_threads_batch = n_threads;
     cp.abort_callback = abort_cb;

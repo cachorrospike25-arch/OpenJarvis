@@ -15,8 +15,8 @@ android {
         applicationId = "com.openjarvis.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "4.2"
+        versionCode = 8
+        versionName = "4.3"
 
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {

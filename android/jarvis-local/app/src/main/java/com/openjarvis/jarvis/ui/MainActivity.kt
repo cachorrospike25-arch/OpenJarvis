@@ -103,6 +103,7 @@ class MainActivity : Activity() {
         autoSetup()
         updateModelChip()
         refreshSetup()
+        showCrashReport()
         if (listenWhenReady) {
             listenWhenReady = false
             main.postDelayed({ startListening() }, 300)
@@ -315,6 +316,40 @@ class MainActivity : Activity() {
     }
 
     /** The 3 steps to get started, shown until they are done. */
+    private var crashCard: View? = null
+
+    /** "O Jarvis fechou sozinho": why, what was done, and the details to copy. */
+    private fun showCrashReport() {
+        crashCard?.let { chat.removeView(it) }
+        crashCard = null
+        val r = com.openjarvis.jarvis.llm.Guard.report(this) ?: return
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(Ui.CARD, dp(14).toFloat(), dp(1), Ui.WARN)
+            setPadding(dp(14), dp(10), dp(14), dp(12))
+        }
+        card.label("O Jarvis fechou sozinho da última vez", 15f, Ui.WARN, bold = true)
+        card.label(
+            "Motivo: ${r.why}." + if (app.settings.safeMode) {
+                "\nLiguei o modo seguro: a IA usa menos memória e o modo mais simples do processador. Fica um pouco mais lenta, mas não deve fechar."
+            } else "",
+            14f, Ui.TEXT,
+        )
+        card.label("Se fechar de novo, toque em Copiar detalhes e cole na conversa com o Claude.", 13f, Ui.MUTED)
+        card.buttons(
+            "Copiar detalhes" to { _: View ->
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Jarvis", r.details))
+                toast("Detalhes copiados")
+            },
+            "OK" to { _: View ->
+                com.openjarvis.jarvis.llm.Guard.dismiss(this)
+                showCrashReport()
+            },
+        )
+        chat.addView(card, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        crashCard = card
+    }
+
     private fun refreshSetup() {
         setupCard?.let { chat.removeView(it) }
         setupCard = null
