@@ -32,7 +32,10 @@ import com.openjarvis.jarvis.core.Conversation
 import com.openjarvis.jarvis.core.Picture
 import com.openjarvis.jarvis.core.Text
 import com.openjarvis.jarvis.core.YesNo
+import com.openjarvis.jarvis.llm.DownloadService
+import com.openjarvis.jarvis.llm.DownloadState
 import com.openjarvis.jarvis.llm.Files
+import com.openjarvis.jarvis.llm.ModelCatalog
 import com.openjarvis.jarvis.llm.ModelManager
 import com.openjarvis.jarvis.service.JarvisService
 import com.openjarvis.jarvis.service.Status
@@ -96,6 +99,8 @@ class MainActivity : Activity() {
         app.models.listen(modelWatcher)
         app.bundledDone = { main.post { updateModelChip(); refreshSetup() } }
         app.preloadLocalModel()
+        DownloadState.watch(downloadWatcher)
+        autoSetup()
         updateModelChip()
         refreshSetup()
         if (listenWhenReady) {
@@ -110,6 +115,7 @@ class MainActivity : Activity() {
         Status.unwatch(statusWatcher)
         app.models.unlisten(modelWatcher)
         app.bundledDone = null
+        DownloadState.unwatch(downloadWatcher)
         super.onPause()
     }
 
@@ -257,6 +263,35 @@ class MainActivity : Activity() {
         pop.show()
     }
 
+    private val downloadWatcher: (DownloadState.Progress) -> Unit = { p ->
+        main.post {
+            updateModelChip()
+            if (p.stage == "pronto" || p.error != null) refreshSetup()
+        }
+    }
+
+    /**
+     * First start: the AI and the voice install by themselves, no taps. On Wi-Fi
+     * right away; on mobile data the setup card asks first (it is about 540 MB).
+     */
+    private fun autoSetup() {
+        val s = app.settings
+        if (s.autoSetupDone || com.openjarvis.jarvis.llm.Bundled.preparing || com.openjarvis.jarvis.llm.Bundled.pending(this)) return
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        val net = cm.activeNetwork ?: return
+        if (cm.isActiveNetworkMetered || cm.getNetworkCapabilities(net) == null) return
+        val needModel = app.models.installed == null && app.brain.activeBrain() != "claude"
+        val needVosk = !Files.voskReady(this)
+        s.autoSetupDone = true
+        if (!needModel && !needVosk) return
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !notificationsAllowed(this)) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 3)
+        }
+        if (needVosk) DownloadService.start(this, ModelCatalog.VOSK)
+        if (needModel) DownloadService.start(this, ModelCatalog.recommended(ModelCatalog.totalRamGb(this)))
+        toast("Instalando a IA e a voz sozinho. Pode usar o celular enquanto isso.")
+    }
+
     private fun updateModelChip() {
         val vpn = com.openjarvis.jarvis.tools.Vpn.active(this)
         vpnChip.text = if (vpn) "VPN ●" else "VPN ○"
@@ -267,6 +302,9 @@ class MainActivity : Activity() {
             brain == "claude" -> "Claude · " + ClaudeModels.of(app.settings.claudeModel).title
             com.openjarvis.jarvis.llm.Bundled.preparing -> "preparando a IA…"
             com.openjarvis.jarvis.llm.Bundled.problem != null && installed == null -> "IA com problema"
+            DownloadState.busy && installed == null -> DownloadState.current.let { p ->
+                "instalando a IA " + (if (p.total > 0) "${p.done * 100 / p.total}%" else "…")
+            }
             brain == null || installed == null -> "sem IA"
             app.models.state == ModelManager.State.LOADING -> "carregando IA…"
             app.models.state == ModelManager.State.FAILED -> "IA com problema"
@@ -291,6 +329,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(10), dp(14), dp(12))
         }
         card.label("Para começar (uma vez só, com Wi-Fi):", 15f, Ui.ACCENT, bold = true)
+        if (DownloadState.busy) card.label("Instalando sozinho agora (${DownloadState.current.item?.title?.substringBefore(" (") ?: "IA"}). Não precisa fazer nada; o progresso aparece no alto.", 14f, Ui.OK)
         card.label(
             when (brain) {
                 "claude" -> "✓ Cérebro: Claude"

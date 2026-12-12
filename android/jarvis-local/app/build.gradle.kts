@@ -15,8 +15,8 @@ android {
         applicationId = "com.openjarvis.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "4.1"
+        versionCode = 7
+        versionName = "4.2"
 
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
@@ -53,6 +53,15 @@ android {
     packaging {
         // llama.cpp picks the CPU backend from files at run time.
         jniLibs { useLegacyPackaging = true }
+    }
+
+    // All signature schemes: some installers and older tools only check the first one.
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     // Models are stored as they are (already compressed / mapped from disk).

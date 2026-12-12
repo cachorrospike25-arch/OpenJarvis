@@ -58,6 +58,11 @@ class Settings(context: Context) {
         set(v) = p.edit().putString("regras", v?.trim()?.ifEmpty { null }).apply()
 
     /** Package of the VPN app Jarvis opens for "liga a VPN" (null = Android's VPN settings). */
+    /** The first start already queued the AI and voice downloads (so a model the user deletes is not fetched again). */
+    var autoSetupDone: Boolean
+        get() = p.getBoolean("auto_ia", false)
+        set(v) = p.edit().putBoolean("auto_ia", v).apply()
+
     var vpnApp: String?
         get() = p.getString("app_vpn", null)
         set(v) = p.edit().putString("app_vpn", v).apply()
