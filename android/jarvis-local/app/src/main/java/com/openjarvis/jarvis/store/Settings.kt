@@ -52,7 +52,17 @@ class Settings(context: Context) {
         get() = p.getString("modelo_claude", ClaudeModels.DEFAULT) ?: ClaudeModels.DEFAULT
         set(v) = p.edit().putString("modelo_claude", v).apply()
 
-    /** Claude may search the web (news, weather, prices). */
+    /** The user's own rules for how Jarvis answers (Menu › Regras); null = the default ones. */
+    var rules: String?
+        get() = p.getString("regras", null)
+        set(v) = p.edit().putString("regras", v?.trim()?.ifEmpty { null }).apply()
+
+    /** Package of the VPN app Jarvis opens for "liga a VPN" (null = Android's VPN settings). */
+    var vpnApp: String?
+        get() = p.getString("app_vpn", null)
+        set(v) = p.edit().putString("app_vpn", v).apply()
+
+    /** Jarvis may use the internet: searches, sites and weather (and Claude's web search). */
     var webSearch: Boolean
         get() = p.getBoolean("busca_web", true)
         set(v) = p.edit().putBoolean("busca_web", v).apply()

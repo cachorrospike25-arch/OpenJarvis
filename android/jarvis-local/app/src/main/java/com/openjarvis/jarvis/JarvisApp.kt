@@ -26,12 +26,14 @@ import com.openjarvis.jarvis.core.SkillBook
 import com.openjarvis.jarvis.core.SkillVersion
 import com.openjarvis.jarvis.core.ToolRegistry
 import com.openjarvis.jarvis.core.UrlHttp
+import com.openjarvis.jarvis.core.Web
 import com.openjarvis.jarvis.llm.ModelManager
 import com.openjarvis.jarvis.service.SkillScheduler
 import com.openjarvis.jarvis.store.Db
 import com.openjarvis.jarvis.store.Keys
 import com.openjarvis.jarvis.store.Settings
 import com.openjarvis.jarvis.tools.Launcher
+import com.openjarvis.jarvis.tools.NetTools
 import com.openjarvis.jarvis.tools.PhoneTools
 import com.openjarvis.jarvis.ui.SkillsActivity
 import com.openjarvis.jarvis.voice.Ears
@@ -81,6 +83,9 @@ class JarvisApp : Application() {
         PhoneTools.register(registry, this, launcher) { permission, what ->
             permissionAsker?.invoke(permission) ?: PhoneTools.permissionNotification(this, permission, what)
         }
+        NetTools.register(registry, this, launcher, settings, db.logins, Web(UrlHttp()) { settings.webSearch }) { permission, what ->
+            permissionAsker?.invoke(permission) ?: PhoneTools.permissionNotification(this, permission, what)
+        }
         JarvisTools.register(registry, db.memories, skills, gate, ::skillProposed)
         connectors = ConnectorHub(this)
         connectors.refreshTools()
@@ -90,6 +95,7 @@ class JarvisApp : Application() {
             cloud = { claude },
             mode = { BrainMode.of(settings.brainMode) },
             hasLocalModel = { models.installed != null },
+            rules = { settings.rules },
         )
         // Prepare the instructions right after the model loads (on its own thread: no lock waits).
         models.onLoaded = { thread(name = "jarvis-aquecer") { runCatching { brain.warmUp() } } }
@@ -156,12 +162,18 @@ class JarvisApp : Application() {
     }
 
     fun claudeSettings(): ClaudeSettings? = claudeKey()?.let {
-        ClaudeSettings(it, settings.claudeModel, settings.webSearch, TimeZone.getDefault().id)
+        ClaudeSettings(it, settings.claudeModel, settings.webSearch, TimeZone.getDefault().id, settings.rules)
     }
 
     /** Loads the phone's model in advance only when it is the brain in use. */
     fun preloadLocalModel() {
         if (brain.activeBrain() == "local") models.preload()
+    }
+
+    /** New rules: the next answer already follows them. */
+    fun rulesChanged() {
+        brain.forgetModel()
+        claude.reset()
     }
 
     /** Erases everything Jarvis learned and stored on this phone. */

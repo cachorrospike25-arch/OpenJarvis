@@ -14,6 +14,9 @@ object Router {
         data class Answer(val text: String) : Route()
         data class Call(val tool: String, val args: JSONObject) : Route()
         object NewConversation : Route()
+
+        /** Look it up on the internet, then let the model answer with the results. */
+        data class Search(val query: String) : Route()
     }
 
     private val br = Locale.forLanguageTag("pt-BR")
@@ -31,12 +34,47 @@ object Router {
     private val ALARM = Regex("\\b(alarme|despertador|desperta|me acorda|me acorde|acordar)\\b")
     private val TIMER = Regex("\\b(timer|temporizador|cronometro|contagem regressiva|me avisa em|me avise em|daqui a)\\b")
     private val VOLUME = Regex("\\bvolume\\b")
+    private val SEARCH = Regex("^(?:pesquis[ae]r?|procur[ae]r?|busc[ae]r?|ve|veja)\\s+(?:na internet|no google|na web|online)\\s+(?:sobre |por )?(.{2,})$|^(?:pesquis[ae]r?)\\s+(?:sobre |por )?(.{2,})$")
+    private val VPN = Regex("\\bvpn\\b")
+    private val VPN_ON = Regex("\\b(liga|ligar|ligue|ativa|ativar|ative|conecta|conectar|abre|abrir|abra)\\b")
+    private val VPN_OFF = Regex("\\b(desliga|desligar|desligue|desativa|desativar|desconecta|desconectar)\\b")
+    private val LOGIN = Regex(
+        "^(?:faz|faca|fazer|fazendo)\\s+(?:o\\s+)?login\\s+(?:no|na|em)\\s+(.{2,40})$" +
+            "|^(?:loga|logar|logue|loge)\\s+(?:no|na|em)\\s+(.{2,40})$" +
+            "|^(?:entra|entrar|entre|abre|abrir|abra)\\s+(?:no|na|em|o|a)?\\s*(.{2,40}?)\\s+(?:com|usando)\\s+(?:o\\s+|a\\s+)?(?:meu\\s+|minha\\s+)?(?:login|senha|conta)$",
+    )
+    private val WEATHER = Regex("\\b(previsao do tempo|como (esta|ta) o tempo|como vai estar o tempo|vai chover|esta chovendo|ta chovendo|temperatura (de |em |la |aqui|hoje|agora|amanha|lá)|quantos graus|clima (de |em |hoje|agora|amanha))")
     private val NEW_CHAT = setOf("nova conversa", "comecar de novo", "esquece a conversa", "limpar conversa", "limpa a conversa")
 
     fun route(said: String, now: Long = System.currentTimeMillis()): Route? {
+        val raw = Text.stripWakeWord(said).trim().trimEnd('?', '.', '!')
+        val folded = Text.fold(raw)
+        SEARCH.find(folded)?.let { m ->
+            val g = m.groups[1] ?: m.groups[2]!!
+            // Keep the user's own spelling (accents) for the search when folding kept the length.
+            val q = if (folded.length == raw.length) raw.substring(g.range) else g.value
+            return Route.Search(q.trim())
+        }
+        LOGIN.find(folded)?.let { m ->
+            val app = (m.groups[1] ?: m.groups[2] ?: m.groups[3])!!.value.trim()
+            return Route.Call("entrar_no_app", JSONObject().put("app", app))
+        }
         val text = Numbers.digitize(Text.stripWakeWord(said))
         if (text.isBlank()) return null
         if (text in NEW_CHAT) return Route.NewConversation
+        if (VPN.containsMatchIn(text) && text.split(' ').size <= 8) {
+            val acao = when {
+                VPN_OFF.containsMatchIn(text) -> "desligar"
+                VPN_ON.containsMatchIn(text) && !Regex("\\b(esta|ta|tá)\\s+(ligada|ativa|conectada)").containsMatchIn(text) -> "ligar"
+                else -> "status"
+            }
+            return Route.Call("vpn", JSONObject().put("acao", acao))
+        }
+        if (WEATHER.containsMatchIn(text) && text.split(' ').size <= 12) {
+            val city = Regex("\\b(?:em|no|na|de)\\s+([a-z][a-z ]{1,40}?)\\s*(?:hoje|amanha|agora|essa semana|esta semana)?$").find(text)
+                ?.groupValues?.get(1)?.trim()?.takeUnless { it in setOf("tempo", "hoje", "amanha", "agora", "chuva") || it.startsWith("tempo") }
+            return Route.Call("previsao_tempo", JSONObject().apply { if (city != null) put("cidade", city) })
+        }
         // Long or compound requests go to the model.
         if (text.split(' ').size > 14 || Regex("\\b(e depois|e tambem|e me|e manda|e liga)\\b").containsMatchIn(text)) return null
 

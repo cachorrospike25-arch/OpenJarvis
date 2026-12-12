@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var orb: OrbView
     private lateinit var statusLine: TextView
     private lateinit var modelChip: TextView
+    private lateinit var vpnChip: TextView
     private lateinit var chat: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var input: EditText
@@ -147,6 +148,14 @@ class MainActivity : Activity() {
             }
         }
         top.addView(modelChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
+        vpnChip = TextView(this).apply {
+            textSize = 12f
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            background = rounded(Ui.CARD, dp(10).toFloat())
+            contentDescription = "VPN"
+            setOnClickListener { startActivity(Intent(this@MainActivity, NetActivity::class.java)) }
+        }
+        top.addView(vpnChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         top.addView(TextView(this).apply {
             text = "⋮"
@@ -226,11 +235,14 @@ class MainActivity : Activity() {
     private fun menu(anchor: View) {
         val pop = PopupMenu(this, anchor)
         val items = listOf(
-            "Claude" to ClaudeActivity::class.java,
+            "Regras" to RulesActivity::class.java,
+            "Logins" to LoginsActivity::class.java,
+            "Internet e VPN" to NetActivity::class.java,
             "Memórias" to MemoriesActivity::class.java,
             "Habilidades" to SkillsActivity::class.java,
             "Conectores" to ConnectorsActivity::class.java,
             "Modelo de IA" to ModelActivity::class.java,
+            "Claude (opcional)" to ClaudeActivity::class.java,
             "Voz" to VoiceActivity::class.java,
             "Privacidade" to PrivacyActivity::class.java,
             "Ajuda" to HelpActivity::class.java,
@@ -244,6 +256,9 @@ class MainActivity : Activity() {
     }
 
     private fun updateModelChip() {
+        val vpn = com.openjarvis.jarvis.tools.Vpn.active(this)
+        vpnChip.text = if (vpn) "VPN ●" else "VPN ○"
+        vpnChip.setTextColor(if (vpn) Ui.OK else Ui.MUTED)
         val installed = app.models.installed
         val brain = app.brain.activeBrain()
         modelChip.text = when {

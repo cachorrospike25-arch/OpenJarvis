@@ -8,6 +8,14 @@ com os conectores que você adicionar de propósito.
 - Guia de instalação e uso: [`docs/user-guide/jarvis-local.md`](../../docs/user-guide/jarvis-local.md)
 - APK pronto: [`Jarvis.apk`](Jarvis.apk) (arm64, Android 8 ou mais novo)
 
+## Novidades da 4.0
+
+- **Regras editáveis** (Menu › Regras): o jeito do Jarvis responder é um texto que você reescreve; vale para a IA do celular e para o Claude. A parte técnica (formato JSON e ferramentas) entra sozinha.
+- **Internet sem conta nem chave** (Menu › Internet e VPN): `pesquisar` (DuckDuckGo, com a Wikipédia de reserva), `ler_site` e `previsao_tempo` (Open-Meteo). "pesquisa ..." já vai direto para a busca e a IA resume os resultados. Dá para desligar.
+- **VPN**: o Jarvis vê se a VPN do celular está ligada (indicador no alto da tela) e abre o seu app de VPN quando você diz "liga a VPN". O Android não deixa um app ligar a VPN de outro; para ela ficar sempre ligada, use "VPN sempre ativa" nas configurações do Android (a tela explica).
+- **Logins** (Menu › Logins): usuário e senha dos apps que você escolher, criptografados com a chave do Keystore e atrás do bloqueio de tela do celular. "entra no Instagram com meu login" abre o app e deixa uma notificação com Copiar usuário e Copiar senha (só com o celular desbloqueado; a área de transferência se limpa em 1 minuto). A IA nunca vê as senhas.
+- O Claude continua opcional (Menu › Claude). Sem chave, tudo roda com a IA do celular.
+
 ## O que tem dentro
 
 | Parte | Como funciona | Licença |
@@ -27,9 +35,9 @@ excluem tudo).
 **Telemetria do ONNX Runtime desligada.** A biblioteca `onnxruntime-android`
 traz um envio de dados de uso para a Microsoft (`mobile.events.data.microsoft.com`),
 iniciado por um `ContentProvider` (`ai.onnxruntime.TelemetryInitializer`) ao
-abrir o app. O manifesto remove esse provider e a permissão
-`ACCESS_NETWORK_STATE` que ele pede (`tools:node="remove"`), e o
-`WakeWord.kt` ainda chama `setTelemetry(false)`. Sem o provider, o cliente HTTP
+abrir o app. O manifesto remove esse provider (`tools:node="remove"`), e o
+`WakeWord.kt` ainda chama `setTelemetry(false)`. (Desde a 4.0 o app pede
+`ACCESS_NETWORK_STATE`, mas só para ver se a VPN está ligada.) Sem o provider, o cliente HTTP
 que faria o envio nunca é criado. Para conferir no APK:
 `aapt2 dump xmltree --file AndroidManifest.xml Jarvis.apk | grep -i telemetry`
 não deve mostrar nada.

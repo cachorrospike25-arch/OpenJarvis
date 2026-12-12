@@ -24,8 +24,8 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- Only ONNX Runtime's telemetry uploader asks for this; it is removed below. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <!-- To see whether the phone's VPN is on (Menu › Internet e VPN). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -43,6 +43,10 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
         </intent>
         <intent>
             <action android:name="android.intent.action.SEND" />
@@ -103,6 +107,9 @@
         <activity android:name=".ui.VoiceActivity" android:exported="false" />
         <activity android:name=".ui.PrivacyActivity" android:exported="false" />
         <activity android:name=".ui.HelpActivity" android:exported="false" />
+        <activity android:name=".ui.RulesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.LoginsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.NetActivity" android:exported="false" />
         <activity
             android:name=".ui.AtivarActivity"
             android:exported="false"
@@ -129,6 +136,9 @@
         </receiver>
         <receiver
             android:name=".service.SkillAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".tools.LoginReceiver"
             android:exported="false" />
 
         <!-- Digital assistant (Settings > Default apps > Digital assistant). -->

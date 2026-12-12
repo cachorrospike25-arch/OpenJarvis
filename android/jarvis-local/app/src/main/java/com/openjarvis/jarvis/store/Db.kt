@@ -9,6 +9,8 @@ import android.security.keystore.KeyProperties
 import com.openjarvis.jarvis.core.ActivityLog
 import com.openjarvis.jarvis.core.ConnectorConfig
 import com.openjarvis.jarvis.core.LogEntry
+import com.openjarvis.jarvis.core.Login
+import com.openjarvis.jarvis.core.LoginStore
 import com.openjarvis.jarvis.core.Memory
 import com.openjarvis.jarvis.core.MemoryStore
 import com.openjarvis.jarvis.core.Permission
@@ -64,7 +66,7 @@ object Keys {
  * with the Keystore key; only ids, dates and switches are plain.
  */
 class Db(context: Context, private val sealer: Sealer) :
-    SQLiteOpenHelper(context, "jarvis.db", null, 1) {
+    SQLiteOpenHelper(context, "jarvis.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE memoria (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, criado INTEGER NOT NULL)")
@@ -81,9 +83,19 @@ class Db(context: Context, private val sealer: Sealer) :
             "CREATE TABLE registro (id INTEGER PRIMARY KEY AUTOINCREMENT, quando INTEGER NOT NULL, origem TEXT NOT NULL, " +
                 "acao TEXT NOT NULL, detalhe TEXT NOT NULL, resultado TEXT NOT NULL)",
         )
+        createLogins(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createLogins(db)
+    }
+
+    private fun createLogins(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS login (id INTEGER PRIMARY KEY AUTOINCREMENT, app TEXT NOT NULL, pacote TEXT NOT NULL, " +
+                "usuario TEXT NOT NULL, senha TEXT NOT NULL, criado INTEGER NOT NULL)",
+        )
+    }
 
     fun seal(s: String) = sealer.seal(s)
 
@@ -92,7 +104,7 @@ class Db(context: Context, private val sealer: Sealer) :
 
     fun wipe() {
         val db = writableDatabase
-        for (t in listOf("memoria", "habilidade", "habilidade_pausada", "conector", "registro")) db.delete(t, null, null)
+        for (t in listOf("memoria", "habilidade", "habilidade_pausada", "conector", "registro", "login")) db.delete(t, null, null)
     }
 
     // -------------------------------------------------------------- memories
@@ -213,6 +225,39 @@ class Db(context: Context, private val sealer: Sealer) :
 
     fun deleteConnector(id: String) {
         writableDatabase.delete("conector", "id = ?", arrayOf(id))
+    }
+
+    // ---------------------------------------------------------------- logins
+
+    /** App name, package, user and password: every field encrypted with the Keystore key. */
+    val logins = object : LoginStore {
+        override fun list(): List<Login> = readableDatabase.query("login", null, null, null, null, null, "criado").use { c ->
+            val out = mutableListOf<Login>()
+            while (c.moveToNext()) {
+                val app = open(c.getString(1)) ?: continue
+                out.add(Login(c.getLong(0), app, open(c.getString(2))?.ifBlank { null }, open(c.getString(3)) ?: "", open(c.getString(4)) ?: ""))
+            }
+            out.sortedBy { it.app.lowercase() }
+        }
+
+        override fun save(login: Login): Login {
+            val v = ContentValues().apply {
+                put("app", seal(login.app))
+                put("pacote", seal(login.pkg ?: ""))
+                put("usuario", seal(login.user))
+                put("senha", seal(login.password))
+            }
+            if (login.id > 0) {
+                writableDatabase.update("login", v, "id = ?", arrayOf(login.id.toString()))
+                return login
+            }
+            v.put("criado", System.currentTimeMillis())
+            return login.copy(id = writableDatabase.insert("login", null, v))
+        }
+
+        override fun delete(id: Long) {
+            writableDatabase.delete("login", "id = ?", arrayOf(id.toString()))
+        }
     }
 
     // ---------------------------------------------------------- activity log

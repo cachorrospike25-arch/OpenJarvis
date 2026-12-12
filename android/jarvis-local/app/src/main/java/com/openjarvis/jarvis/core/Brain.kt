@@ -39,6 +39,8 @@ class Brain(
     private val mode: () -> BrainMode = { BrainMode.LOCAL },
     /** Whether the local model is downloaded (without loading it). */
     private val hasLocalModel: () -> Boolean = { true },
+    /** The user's own rules (Menu › Regras), or null for the default ones. */
+    private val rules: () -> String? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private var primedFor: String? = null
@@ -74,6 +76,7 @@ class Brain(
             when (val route = Router.route(text, clock())) {
                 is Router.Route.Answer -> return route.text
                 is Router.Route.Call -> tools[route.tool]?.let { return gate.execute(it, route.args, conversation).text }
+                is Router.Route.Search -> return search(route.query, text, conversation)
                 Router.Route.NewConversation -> {
                     cloud()?.reset()
                     primedFor?.let { _ -> model()?.let { startConversation(it) } }
@@ -109,22 +112,35 @@ class Brain(
             Result.failure(e)
         }
 
-    private fun askLocal(text: String, conversation: Conversation): String {
+    private fun askLocal(text: String, conversation: Conversation, found: String? = null): String {
         val m = model() ?: return NO_MODEL
         current = m
         try {
-            return think(m, text, conversation)
+            return think(m, text, conversation, found)
         } finally {
             current = null
         }
     }
 
-    private fun think(m: ChatModel, text: String, conversation: Conversation): String {
+    /** "pesquisa ...": the search runs first; the brain in use answers with the results. */
+    private fun search(query: String, text: String, conversation: Conversation): String {
+        val tool = tools["pesquisar"] ?: return "Não tenho a ferramenta de pesquisa."
+        val result = gate.execute(tool, JSONObject().put("consulta", query), conversation)
+        if (result.outcome != Gate.Outcome.DONE) return result.text
+        cloud()?.takeIf { it.ready() && mode() != BrainMode.LOCAL }?.let { c ->
+            askCloud(c, "$text\n\nResultados da internet:\n${result.text}", null, conversation).getOrNull()?.let { return it }
+        }
+        if (!hasLocalModel()) return "Achei isto na internet:\n" + result.text
+        return askLocal(text, conversation, result.text)
+    }
+
+    private fun think(m: ChatModel, text: String, conversation: Conversation, found: String? = null): String {
         if (primedFor == null || clock() - lastUse > IDLE_RESET_MS || turns >= MAX_TURNS) startConversation(m)
         lastUse = clock()
         val grammar = grammar()
         var role = Role.USER
-        var message = Prompt.now(clock()) + " " + text
+        var message = Prompt.now(clock()) + " " + text +
+            (found?.let { "\n\nResultados da internet (resuma em poucas frases e diga de onde veio):\n$it" } ?: "")
         repeat(MAX_ROUNDS) {
             val raw = try {
                 m.send(role, message, grammar)
@@ -167,7 +183,7 @@ class Brain(
     }
 
     private fun startConversation(m: ChatModel) {
-        val system = Prompt.system(tools.available(), Learning.forPrompt(memory.list()))
+        val system = Prompt.system(tools.available(), Learning.forPrompt(memory.list()), rules())
         if (system != primedFor) {
             m.prime(system)
             primedFor = system
@@ -242,8 +258,8 @@ class Brain(
         const val MAX_ROUNDS = 4
         const val MAX_TURNS = 12
         const val IDLE_RESET_MS = 10 * 60 * 1000L
-        const val NO_MODEL = "Ainda não tenho um cérebro para isso. Baixe a IA do celular em Menu, Modelo de IA, " +
-            "ou coloque sua chave do Claude em Menu, Claude. Até lá eu entendo hora, data, lanterna, alarme, timer, volume e bateria."
+        const val NO_MODEL = "Ainda não tenho um cérebro para isso. Baixe a IA do celular em Menu, Modelo de IA. " +
+            "Até lá eu entendo hora, data, lanterna, alarme, timer, volume, bateria, clima, VPN, logins e pesquisas na internet."
         const val NO_KEY = "Para usar o Claude, coloque sua chave em Menu, Claude."
         const val NO_VISION = "A IA do celular não lê imagens. Para eu ler prints e fotos, ligue o Claude em Menu, Claude."
     }

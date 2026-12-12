@@ -48,6 +48,8 @@ data class ClaudeSettings(
     val model: String = ClaudeModels.DEFAULT,
     val webSearch: Boolean = true,
     val timeZone: String = "America/Sao_Paulo",
+    /** The user's own rules (Menu › Regras); they win over the default style. */
+    val rules: String? = null,
 )
 
 /** The models the user can pick, cheapest last. Prices: US$ per million tokens (input / output). */
@@ -275,6 +277,8 @@ class ClaudeEngine(
             TextBlockParam.builder().text(ClaudePrompt.system()).cacheControl(ephemeral).build(),
             // Fixed for this conversation only.
             TextBlockParam.builder().text(ClaudePrompt.memories(Learning.forPrompt(memory.list()))).build(),
+        ) + listOfNotNull(
+            s.rules?.let { TextBlockParam.builder().text("Regras do usuário para você (valem mais que o estilo acima):\n$it").build() },
         )
         val defs = available.map { ToolUnion.ofTool(toClaude(it)) }.toMutableList()
         if (s.webSearch) {

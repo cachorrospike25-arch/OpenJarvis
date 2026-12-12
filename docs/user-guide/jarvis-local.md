@@ -103,6 +103,43 @@ Prints ainda **não** são lidos nesta versão (o leitor de imagem offline que
 existe para Android manda dados ao Google). Ele avisa isso e pede o texto:
 copie e cole, ou compartilhe o texto.
 
+## Regras: o jeito dele responder (Menu › Regras)
+
+É um texto que você reescreve como quiser: nome, tom, tamanho das respostas,
+gírias, assuntos. Toque em **Salvar** e a próxima resposta já segue as regras
+novas. **Voltar às regras padrão** desfaz tudo. A parte técnica (como ele usa
+as ferramentas) entra sozinha, para o app continuar funcionando.
+
+## Internet e VPN (Menu › Internet e VPN)
+
+Com a internet ligada (dá para desligar nessa tela), ele:
+
+- pesquisa: "pesquisa quem ganhou o jogo do Flamengo ontem" (DuckDuckGo, ou a Wikipédia de reserva). A IA resume os resultados e diz o site;
+- lê um site: "lê o site https://...";
+- vê o tempo: "vai chover amanhã em Recife?", "como está o tempo?" (Open-Meteo; sem cidade, usa a localização).
+
+Nada disso precisa de conta ou chave.
+
+**VPN:** no alto da tela aparece **VPN ●** (ligada) ou **VPN ○** (desligada).
+Escolha o seu app de VPN nessa tela; depois "liga a VPN" ou "desliga a VPN" abre
+ele direto, e "a VPN está ligada?" responde na hora. O Android não deixa um app
+ligar a VPN de outro sozinho. Para ela ficar **sempre** ligada: Configurações do
+Android › Rede e internet › VPN › engrenagem do seu app › **VPN sempre ativa**.
+Com a VPN ligada, as pesquisas do Jarvis passam por ela. Sem VPN: Proton VPN e
+1.1.1.1 (WARP) são grátis, e a tela tem os links.
+
+## Logins (Menu › Logins)
+
+Guarde o usuário e a senha dos apps que você quiser (toque em **Escolher entre
+os apps instalados** para o Jarvis saber qual abrir). A tela pede o bloqueio do
+celular (digital, PIN ou padrão) e não deixa tirar print.
+
+Depois é só falar: "entra no Instagram com meu login", "faz login no Nubank".
+Ele abre o app e deixa uma notificação com **Copiar usuário** e **Copiar
+senha**: toque, segure o campo do app e cole. A área de transferência se limpa
+sozinha em 1 minuto, e copiar só funciona com o celular desbloqueado. A IA
+nunca vê nem fala as senhas. Tudo fica só no celular, criptografado.
+
 ## O que ele sabe sobre você (Menu › Memórias)
 
 Quando você conta algo ("eu moro em Recife", "meu filho se chama Pedro"), ele
