@@ -88,6 +88,20 @@ form{display:flex;align-items:flex-end;gap:8px;padding:10px 12px 12px;max-width:
 .botoes .perigo{color:#d3452b}
 #trava{position:fixed;inset:0;background:var(--side);color:var(--sideInk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:24px;z-index:30}
 #trava[hidden]{display:none}
+#cofre{position:fixed;inset:0;background:var(--side);color:var(--sideInk);display:flex;align-items:center;justify-content:center;padding:20px;z-index:30;overflow-y:auto}
+#cofreF{width:min(380px,100%);max-width:380px;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center;padding:0;margin:0}
+#cofreF svg{width:96px;height:96px;margin:0 auto 4px}
+#cofreF h2{font:700 28px/1.1 "Space Grotesk",sans-serif;margin:0}
+#cofreF p{margin:0;color:var(--sideMuted)}
+#cofreF input{min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.2);color:var(--sideInk);padding:0 14px;font-size:16px}
+#cofreF input::placeholder{color:var(--sideMuted)}
+#cofreOk{background:var(--accent);color:var(--accentInk);font-weight:600;min-height:48px}
+#cofreOk:disabled{opacity:.6}
+#cofreErro{color:#ffb4a3;min-height:1.4em}
+#esqueci{color:var(--sideMuted);font-size:14px}
+#dlg{z-index:40}
+#trancar{color:var(--sideInk);text-align:left;border:1px solid rgba(255,255,255,.18)}
+#trancar:hover{background:var(--sideHover)}
 #trava h2{font:700 30px/1.1 "Space Grotesk",sans-serif;margin:0}
 #veu{display:none}
 @media(max-width:900px){
@@ -109,6 +123,7 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
     <input id="busca" type="search" placeholder="Buscar conversas" aria-label="Buscar conversas">
     <nav id="lista"><p>Carregando conversas…</p></nav>
     <button id="abrirAjustes" type="button">Ajustes e memória</button>
+    <button id="trancar" type="button">Trancar</button>
   </aside>
   <div id="veu"></div>
   <main>
@@ -176,6 +191,19 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
   </div>
 </div>
 
+<div id="cofre">
+  <form id="cofreF" autocomplete="off">
+    <svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="78" fill="none" stroke="#9fc2c0" stroke-width="10" stroke-dasharray="60 14"/><circle cx="110" cy="110" r="56" fill="none" stroke="#ff6b4a" stroke-width="6"/><circle cx="110" cy="110" r="34" fill="#e8f3f2"/><circle cx="110" cy="110" r="14" fill="#ff6b4a"/></svg>
+    <h2 id="cofreT">Jarvis</h2>
+    <p id="cofreP">Abrindo…</p>
+    <input id="senha1" type="password" placeholder="Senha" aria-label="Senha" autocomplete="current-password" hidden>
+    <input id="senha2" type="password" placeholder="Repita a senha" aria-label="Repita a senha" autocomplete="new-password" hidden>
+    <button id="cofreOk" type="submit" hidden>Abrir</button>
+    <p id="cofreErro" role="alert"></p>
+    <button id="esqueci" type="button" hidden>Esqueci a senha</button>
+  </form>
+</div>
+
 <div id="trava" hidden><h2>Jarvis particular</h2><p>Este assistente é de uso exclusivo do dono.</p></div>
 
 <script>
@@ -198,7 +226,8 @@ Memória:
 const SUG = ["Me ajuda a planejar minha semana", "Explica bitcoin sem enrolação", "Escreve um texto engraçado para o grupo da família", "Qual sua opinião sincera sobre astrologia?"];
 
 const S = {db:null, uid:null, sample:null, local:false, convs:[], cur:null, cache:new Map(),
-  perfil:{instrucoes:PADRAO, memoria:"", nivel:"default"}, perfilOk:false, busy:false, ctrl:null, filtro:""};
+  perfil:{instrucoes:PADRAO, memoria:"", nivel:"default"}, perfilOk:false, busy:false, ctrl:null, filtro:"",
+  chave:null, cripto:null, bruto:null, cofre:"carregando", unsubs:[]};
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function fmt(s){
@@ -220,6 +249,25 @@ const novoId = () => "c" + Date.now().toString(36) + Math.random().toString(36).
 const pid = n => "p" + String(n).padStart(4, "0");
 const tituloDe = t => { const s = t.replace(/\s+/g, " ").trim(); return s.length > 48 ? s.slice(0, 46) + "…" : s; };
 
+/* ---------- criptografia: AES-256-GCM com chave tirada da sua senha (PBKDF2-SHA256, 600 mil voltas) ----------
+   A senha e a chave ficam só na memória desta aba. O banco e o navegador guardam apenas texto cifrado. */
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = buf => { const u = new Uint8Array(buf); let r = ""; for (let i = 0; i < u.length; i += 0x8000) r += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(r); };
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function derivar(senha, sal){
+  const base = await crypto.subtle.importKey("raw", te.encode(senha), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", salt:sal, iterations:600000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["encrypt", "decrypt"]);
+}
+async function cifrar(v){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, S.chave, te.encode(JSON.stringify(v)));
+  return {iv:b64(iv), ct:b64(ct)};
+}
+async function decifrar(e){
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(e.iv)}, S.chave, unb64(e.ct));
+  return JSON.parse(td.decode(pt));
+}
+
 /* ---------- armazenamento: banco privado do usuário, ou este navegador ---------- */
 const perfilRef = () => S.db.doc("data/users/" + S.uid + "/perfil");
 const convCol = () => perfilRef().collection("conversas");
@@ -227,20 +275,33 @@ const partCol = id => convCol().doc(id).collection("partes");
 const LK = "jarvis.mensagens.v1";
 const lget = () => { try { return JSON.parse(localStorage.getItem(LK)) || {perfil:null, convs:{}}; } catch (e) { return {perfil:null, convs:{}}; } };
 const lput = o => { try { localStorage.setItem(LK, JSON.stringify(o)); } catch (e) { aviso("Não deu para salvar neste navegador (espaço cheio?)."); } };
-const meta = c => ({titulo:c.titulo, criada:c.criada, atualizada:c.atualizada, previa:c.previa || ""});
+// Only the dates stay readable (to sort the list); title and preview are encrypted.
+async function metaDoc(c){ return {criada:c.criada, atualizada:c.atualizada, enc:await cifrar({titulo:c.titulo || "", previa:c.previa || ""})}; }
+const memo = new Map();
+async function abrirMeta(id, d){
+  const k = d.enc ? d.enc.ct : null, m = memo.get(id);
+  let x;
+  if (k && m && m.k === k) x = m.x;
+  else { x = d.enc ? await decifrar(d.enc) : {titulo:d.titulo, previa:d.previa}; if (k) memo.set(id, {k, x}); }
+  return {id, criada:d.criada, atualizada:d.atualizada, titulo:x.titulo || "", previa:x.previa || ""};
+}
+const msgsDe = async d => !d ? [] : d.enc ? await decifrar(d.enc) : (d.msgs || []);
+async function abrirPerfil(d){
+  const x = d && d.enc ? await decifrar(d.enc) : (d || {});
+  return {instrucoes:x.instrucoes || PADRAO, memoria:x.memoria || "", nivel:(d && d.nivel) || "default"};
+}
 
 async function carregar(id){
   if (S.cache.has(id)) return S.cache.get(id);
   let e;
   if (S.local) {
-    const msgs = (lget().convs[id] || {}).msgs || [];
+    const msgs = await msgsDe(lget().convs[id]);
     e = {msgs:msgs.slice(), p:{n:0, msgs:msgs.slice()}};
   } else {
     const q = await partCol(id).get();
-    const msgs = [];
-    q.docs.forEach(d => msgs.push(...((d.data() || {}).msgs || [])));
-    const ult = q.docs[q.docs.length - 1];
-    e = {msgs, p:{n:Math.max(0, q.size - 1), msgs:ult ? [...((ult.data() || {}).msgs || [])] : []}};
+    const partes = [];
+    for (const d of q.docs) partes.push(await msgsDe(d.data()));
+    e = {msgs:partes.flat(), p:{n:Math.max(0, q.size - 1), msgs:partes.length ? [...partes[partes.length - 1]] : []}};
   }
   S.cache.set(id, e);
   return e;
@@ -253,16 +314,16 @@ function gravar(conv, msg){
     const e = S.cache.get(c.id);
     if (S.local) {
       const o = lget();
-      o.convs[c.id] = {meta:meta(c), msgs:e.msgs.slice()};
+      o.convs[c.id] = {meta:await metaDoc(c), enc:await cifrar(e.msgs)};
       lput(o);
-      listaLocal(o);
+      await listaLocal(o);
       return;
     }
     const p = e.p;
-    if (JSON.stringify(p.msgs).length + msg.t.length > 180000) { p.n++; p.msgs = []; }
+    if (JSON.stringify(p.msgs).length + msg.t.length > 120000) { p.n++; p.msgs = []; }
     p.msgs.push(msg);
-    await partCol(c.id).doc(pid(p.n)).set({msgs:p.msgs.slice()});
-    await convCol().doc(c.id).set(meta(c));
+    await partCol(c.id).doc(pid(p.n)).set({enc:await cifrar(p.msgs)});
+    await convCol().doc(c.id).set(await metaDoc(c));
   }).catch(erroDb);
   return fila;
 }
@@ -272,12 +333,36 @@ function erroDb(e){
     : "Não consegui salvar agora" + (c ? " (" + c + ")" : "") + ". A conversa continua na tela.");
 }
 async function salvarPerfil(){
-  if (S.local) { const o = lget(); o.perfil = {...S.perfil}; lput(o); return; }
-  await perfilRef().set({...S.perfil});
+  const d = {cripto:S.cripto, nivel:S.perfil.nivel, enc:await cifrar({instrucoes:S.perfil.instrucoes, memoria:S.perfil.memoria})};
+  if (S.local) { const o = lget(); o.perfil = d; lput(o); return; }
+  await perfilRef().set(d);
 }
-function listaLocal(o){
-  S.convs = Object.entries(o.convs).map(([id, v]) => ({id, ...v.meta})).sort((a, b) => b.atualizada - a.atualizada);
+async function listaLocal(o){
+  const out = [];
+  for (const [id, v] of Object.entries(o.convs)) { try { out.push(await abrirMeta(id, v.meta || {})); } catch (e) { /* not readable with this key */ } }
+  S.convs = out.sort((a, b) => b.atualizada - a.atualizada);
   lista();
+}
+/* Conversations saved before the password existed get encrypted once. */
+async function migrar(){
+  if (S.local) {
+    const o = lget();
+    for (const [id, v] of Object.entries(o.convs)) {
+      if (v.enc) continue;
+      const m = await abrirMeta(id, v.meta || {});
+      o.convs[id] = {meta:await metaDoc(m), enc:await cifrar(v.msgs || [])};
+    }
+    lput(o);
+    return;
+  }
+  const q = await convCol().get();
+  for (const d of q.docs) {
+    const v = d.data();
+    if (v.enc) continue;
+    const ps = await partCol(d.id).get();
+    for (const pd of ps.docs) { const pv = pd.data(); if (!pv.enc) await partCol(d.id).doc(pd.id).set({enc:await cifrar(pv.msgs || [])}); }
+    await convCol().doc(d.id).set(await metaDoc(v));
+  }
 }
 
 /* ---------- tela ---------- */
@@ -398,6 +483,7 @@ async function buscar(termo){
 async function enviar(texto){
   texto = texto.trim();
   if (!texto || S.busy) return;
+  if (!S.chave) { aviso("Destranque o Jarvis com a sua senha primeiro."); return; }
   if (!S.sample) { aviso("O Claude não está disponível nesta tela. Abra a página no claude.ai."); return; }
   if (!S.cur) {
     const agora = Date.now();
@@ -502,7 +588,7 @@ async function apagar(){
   if (!(await dialogo({titulo:"Apagar esta conversa?", texto:"\"" + c.titulo + "\" some para sempre.", ok:"Apagar", perigo:true}))) return;
   S.cur = null;
   S.cache.delete(c.id);
-  if (S.local) { const o = lget(); delete o.convs[c.id]; lput(o); listaLocal(o); }
+  if (S.local) { const o = lget(); delete o.convs[c.id]; lput(o); await listaLocal(o); }
   else {
     S.convs = S.convs.filter(x => x.id !== c.id);
     fila = fila.then(async () => {
@@ -520,10 +606,10 @@ async function renomear(){
   S.cur.titulo = t.slice(0, 80);
   cabecalho();
   const c = {...S.cur};
-  if (S.local) { const o = lget(); if (o.convs[c.id]) { o.convs[c.id].meta.titulo = c.titulo; lput(o); listaLocal(o); } return; }
+  if (S.local) { const o = lget(); if (o.convs[c.id]) { o.convs[c.id].meta = await metaDoc(c); lput(o); await listaLocal(o); } return; }
   const e = S.cache.get(c.id);
   if (!e || !e.msgs.length) return;
-  fila = fila.then(() => convCol().doc(c.id).set(meta(c))).catch(erroDb);
+  fila = fila.then(async () => convCol().doc(c.id).set(await metaDoc(c))).catch(erroDb);
 }
 function copiarTudo(){
   if (!S.cur) return;
@@ -582,36 +668,153 @@ listaHtml = "";
 
 function modoLocal(motivo){
   S.local = true;
-  S.perfilOk = true;
-  const o = lget();
-  if (o.perfil) S.perfil = {...S.perfil, ...o.perfil};
-  listaLocal(o);
-  aviso(motivo + " As conversas ficam salvas só neste navegador.");
+  aviso(motivo + " As conversas ficam salvas só neste navegador, criptografadas.");
+  return abrirCofre();
 }
+/* The profile as stored, read for sure (never a guess from cache): it says whether a password exists. */
+function lerPerfilBruto(){
+  if (S.local) return Promise.resolve(lget().perfil || null);
+  return new Promise((res, rej) => {
+    let fim = false, un = null;
+    const parar = () => setTimeout(() => { if (un) un(); });
+    const t = setTimeout(() => { if (!fim) { fim = true; parar(); rej({code:"sem resposta do banco"}); } }, 12000);
+    un = perfilRef().onSnapshot(sn => {
+      if (fim || (!sn.exists && sn.metadata.fromCache)) return;
+      fim = true; clearTimeout(t); parar(); res(sn.exists ? sn.data() : null);
+    }, e => { if (!fim) { fim = true; clearTimeout(t); rej(e); } });
+  });
+}
+function cofre(modo, titulo, texto){
+  S.cofre = modo;
+  $("#cofre").hidden = false;
+  $("#cofreT").textContent = titulo;
+  $("#cofreP").textContent = texto;
+  $("#senha1").hidden = !(modo === "criar" || modo === "abrir");
+  $("#senha2").hidden = modo !== "criar";
+  $("#esqueci").hidden = modo !== "abrir";
+  $("#cofreOk").hidden = modo === "carregando";
+  $("#cofreOk").textContent = {criar:"Criar e abrir", abrir:"Abrir", erro:"Tentar de novo"}[modo] || "";
+  $("#senha1").value = $("#senha2").value = "";
+  $("#cofreErro").textContent = "";
+  if (!$("#senha1").hidden) $("#senha1").focus();
+}
+async function abrirCofre(){
+  cofre("carregando", "Jarvis", "Abrindo…");
+  try {
+    S.bruto = await lerPerfilBruto();
+    if (S.bruto && S.bruto.cripto) cofre("abrir", "Jarvis trancado", "Digite sua senha para abrir as conversas.");
+    else cofre("criar", "Crie a senha do Jarvis", "Suas conversas e sua memória vão ficar guardadas criptografadas com esta senha. Sem ela ninguém lê, nem você: não tem como recuperar, então guarde bem.");
+  } catch (e) {
+    cofre("erro", "Não consegui abrir seus dados", "O banco não respondeu (" + ((e && (e.code || e.message)) || "erro") + "). Nada foi apagado.");
+  }
+}
+$("#cofreF").onsubmit = async ev => {
+  ev.preventDefault();
+  if (S.cofre === "erro") { abrirCofre(); return; }
+  if (S.cofre !== "criar" && S.cofre !== "abrir") return;
+  const senha = $("#senha1").value, criar = S.cofre === "criar";
+  const erro = t => { $("#cofreErro").textContent = t; };
+  if (!senha) return erro("Digite a senha.");
+  if (criar && senha.length < 6) return erro("Use pelo menos 6 caracteres.");
+  if (criar && senha !== $("#senha2").value) return erro("As duas senhas não são iguais.");
+  const b = $("#cofreOk");
+  b.disabled = true;
+  b.textContent = criar ? "Criando…" : "Abrindo…";
+  erro("");
+  try {
+    if (criar) {
+      const sal = crypto.getRandomValues(new Uint8Array(16));
+      S.chave = await derivar(senha, sal);
+      S.cripto = {v:1, sal:b64(sal), teste:await cifrar("jarvis")};
+      S.perfil = await abrirPerfil(S.bruto);
+      await salvarPerfil();
+      await migrar();
+    } else {
+      S.chave = await derivar(senha, unb64(S.bruto.cripto.sal));
+      try { await decifrar(S.bruto.cripto.teste); } catch (x) { S.chave = null; throw {senhaErrada:true}; }
+      S.cripto = S.bruto.cripto;
+      S.perfil = await abrirPerfil(S.bruto);
+    }
+    $("#cofre").hidden = true;
+    S.cofre = "aberto";
+    destrancado();
+  } catch (x) {
+    if (!x || !x.senhaErrada) S.chave = null;
+    erro(x && x.senhaErrada ? "Senha errada." : "Não deu certo (" + ((x && (x.code || x.message)) || "erro") + ").");
+  } finally {
+    b.disabled = false;
+    if (S.cofre === "criar" || S.cofre === "abrir") b.textContent = criar ? "Criar e abrir" : "Abrir";
+  }
+};
+function destrancado(){
+  S.perfilOk = true;
+  $("#txt").focus();
+  if (S.local) { listaLocal(lget()); return; }
+  let espera = setTimeout(() => { if (!S.convs.length) { $("#lista").innerHTML = "<p>Não consegui carregar as conversas salvas ainda.</p>"; listaHtml = ""; } }, 10000);
+  let lote = 0;
+  S.unsubs.push(convCol().orderBy("atualizada", "desc").limit(500).onSnapshot(async snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(espera); }
+    const n = ++lote, out = [];
+    for (const d of snap.docs) { try { out.push(await abrirMeta(d.id, d.data())); } catch (e) { /* other key */ } }
+    if (n !== lote || !S.chave) return;
+    S.convs = out;
+    if (S.cur && !S.convs.some(c => c.id === S.cur.id) && (S.cache.get(S.cur.id) || {msgs:[]}).msgs.length) S.convs.unshift({...S.cur});
+    lista();
+  }, e => { clearTimeout(espera); $("#lista").innerHTML = "<p>Não consegui carregar as conversas" + (e && e.code ? " (" + esc(e.code) + ")" : "") + ".</p>"; listaHtml = ""; }));
+  S.unsubs.push(perfilRef().onSnapshot(async snap => {
+    if (!snap.exists || !$("#ajustes").hidden || !S.chave) return;
+    try { S.perfil = await abrirPerfil(snap.data()); } catch (e) { /* written with another key */ }
+  }, () => {}));
+}
+function trancar(){
+  if (S.ctrl) S.ctrl.abort();
+  S.unsubs.splice(0).forEach(u => u());
+  S.chave = null;
+  S.cache.clear();
+  memo.clear();
+  S.convs = [];
+  S.cur = null;
+  S.perfil = {instrucoes:PADRAO, memoria:"", nivel:"default"};
+  S.perfilOk = false;
+  $("#ajustes").hidden = true;
+  $("#app").classList.remove("aberto");
+  mostrar();
+  abrirCofre();
+}
+$("#trancar").onclick = trancar;
+$("#esqueci").onclick = async () => {
+  const ok = await dialogo({titulo:"Apagar tudo e começar de novo?", texto:"Sem a senha não dá para ler nada do que está guardado. Isto apaga todas as conversas e a memória do Jarvis.", ok:"Apagar tudo", perigo:true});
+  if (!ok) return;
+  cofre("carregando", "Jarvis", "Apagando…");
+  try {
+    if (S.local) { try { localStorage.removeItem(LK); } catch (e) { /* nothing stored */ } }
+    else {
+      const q = await convCol().get();
+      for (const d of q.docs) {
+        const ps = await partCol(d.id).get();
+        for (const pd of ps.docs) await partCol(d.id).doc(pd.id).delete();
+        await convCol().doc(d.id).delete();
+      }
+      await perfilRef().delete();
+    }
+  } catch (e) { aviso("Nem tudo foi apagado (" + ((e && e.code) || "erro") + ")."); }
+  abrirCofre();
+};
 async function iniciar(){
-  if (!window.claude || !claude.use) { modoLocal("Abra esta página no claude.ai para conversar."); return; }
+  if (!window.crypto || !crypto.subtle) { cofre("carregando", "Jarvis", "Este navegador não oferece criptografia, então eu não abro as conversas aqui."); return; }
+  if (!window.claude || !claude.use) { await modoLocal("Abra esta página no claude.ai para conversar."); return; }
   const [sample, user, db] = await Promise.all([claude.use("sample"), claude.use("user"), claude.use("db")]);
   S.sample = sample;
   modo(S.busy);
   if (!sample) aviso("O Claude não está disponível nesta tela.");
   if (user) {
     const dono = await user.isOwner();
-    if (dono === false) { $("#trava").hidden = false; S.sample = null; modo(false); return; }
+    if (dono === false) { $("#cofre").hidden = true; $("#trava").hidden = false; S.sample = null; modo(false); return; }
     S.uid = await user.id();
   }
-  if (!db || !S.uid) { modoLocal("Sem o banco de dados agora."); return; }
+  if (!db || !S.uid) { await modoLocal("Sem o banco de dados agora."); return; }
   S.db = db;
-  let espera = setTimeout(() => { if (!S.convs.length) $("#lista").innerHTML = "<p>Não consegui carregar as conversas salvas ainda.</p>"; }, 10000);
-  convCol().orderBy("atualizada", "desc").limit(500).onSnapshot(snap => {
-    if (!snap.metadata.fromCache) { clearTimeout(espera); espera = null; }
-    S.convs = snap.docs.map(d => ({id:d.id, ...d.data()}));
-    if (S.cur && !S.convs.some(c => c.id === S.cur.id) && (S.cache.get(S.cur.id) || {msgs:[]}).msgs.length) S.convs.unshift({...S.cur});
-    lista();
-  }, e => { clearTimeout(espera); $("#lista").innerHTML = "<p>Não consegui carregar as conversas" + (e && e.code ? " (" + esc(e.code) + ")" : "") + ".</p>"; });
-  perfilRef().onSnapshot(snap => {
-    if (snap.exists && $("#ajustes").hidden) S.perfil = {...S.perfil, ...snap.data()};
-    if (snap.exists || !snap.metadata.fromCache) S.perfilOk = true;
-  }, () => {});
+  await abrirCofre();
 }
 iniciar().catch(e => modoLocal("Algo falhou ao iniciar (" + ((e && (e.code || e.message)) || "erro") + ")."));
 }
