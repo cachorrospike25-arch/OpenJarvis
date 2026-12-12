@@ -1,0 +1,1 @@
+wllama 4.0.0 (npm @wllama/wllama), arquivos esm/index.js e esm/wasm/wllama.wasm sem mudanças.
