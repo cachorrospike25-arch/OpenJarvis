@@ -100,6 +100,18 @@ form{display:flex;align-items:flex-end;gap:8px;padding:10px 12px 12px;max-width:
 #cofreErro{color:#ffb4a3;min-height:1.4em}
 #esqueci{color:var(--sideMuted);font-size:14px}
 #dlg{z-index:40}
+.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 12px}
+.regra{display:flex;gap:6px;align-items:flex-start;margin-top:6px}
+.regra textarea{flex:1;min-height:44px;resize:none;overflow:hidden}
+.regra button{border:1px solid var(--line);color:var(--muted);font-size:14px;padding:0 10px;flex:none}
+.regra button:hover{color:var(--ink)}
+.regra button:disabled{opacity:.35;cursor:default}
+#esMais{margin-top:8px;border:1px dashed var(--line);width:100%}
+.caixa .marcar{display:flex;align-items:center;gap:10px;font-weight:500;margin:14px 0 0;min-height:44px}
+.caixa .marcar input{width:22px;height:22px;min-height:0;accent-color:var(--accent)}
+.caixa details{margin-top:14px}
+.caixa summary{cursor:pointer;font-weight:600;min-height:32px}
+#esPrev{white-space:pre-wrap;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;max-height:40dvh;overflow:auto}
 #trancar{color:var(--sideInk);text-align:left;border:1px solid rgba(255,255,255,.18)}
 #trancar:hover{background:var(--sideHover)}
 #trava h2{font:700 30px/1.1 "Space Grotesk",sans-serif;margin:0}
@@ -118,7 +130,7 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
 <body>
 <div id="app">
   <aside id="lado" aria-label="Conversas">
-    <div class="marca"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#9fc2c0" stroke-width="2"/><circle cx="20" cy="20" r="10" fill="none" stroke="#ff6b4a" stroke-width="3"/><circle cx="20" cy="20" r="4" fill="#e8f3f2"/></svg>JARVIS</div>
+    <div class="marca"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#9fc2c0" stroke-width="2"/><circle cx="20" cy="20" r="10" fill="none" stroke="#ff6b4a" stroke-width="3"/><circle cx="20" cy="20" r="4" fill="#e8f3f2"/></svg><span class="nomeApp">JARVIS</span></div>
     <button id="novo" type="button">+ Nova conversa</button>
     <input id="busca" type="search" placeholder="Buscar conversas" aria-label="Buscar conversas">
     <nav id="lista"><p>Carregando conversas…</p></nav>
@@ -145,7 +157,7 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
           <circle cx="110" cy="110" r="34" fill="#0f3d3e"/>
           <circle cx="110" cy="110" r="14" fill="#ff6b4a"/>
         </svg>
-        <h2>JARVIS</h2>
+        <h2 class="nomeApp">JARVIS</h2>
         <p>Pergunte o que quiser, do seu jeito. Toda conversa fica salva aqui, só para você.</p>
         <div class="sug" id="sug"></div>
       </div>
@@ -162,10 +174,24 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
 <div class="fundo" id="ajustes" hidden>
   <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="ajT">
     <h3 id="ajT">Ajustes e memória</h3>
-    <label for="ajInstr">Instruções do Jarvis</label>
-    <p class="dica">O jeito dele falar e se comportar. Vão no começo de cada conversa.</p>
-    <textarea id="ajInstr" rows="12"></textarea>
-    <label for="ajMem">O que o Jarvis sabe sobre você</label>
+    <p class="dica">Mude o jeito dele responder quando quiser. Vale para as próximas mensagens.</p>
+    <div class="duas">
+      <div><label for="esNome">Nome do assistente</label><input id="esNome" maxlength="30"></div>
+      <div><label for="esApelido">Como ele te chama</label><input id="esApelido" maxlength="40" placeholder="Ex.: seu nome, chefe…"></div>
+      <div><label for="esTom">Jeito de falar</label><select id="esTom"></select></div>
+      <div><label for="esTam">Tamanho das respostas</label><select id="esTam"></select></div>
+      <div><label for="esHumor">Humor</label><select id="esHumor"></select></div>
+      <div><label class="marcar"><input type="checkbox" id="esPalavrao"> Pode falar palavrão</label></div>
+    </div>
+    <label>Regras de como responder</label>
+    <p class="dica">Uma regra por caixa. Edite, apague, mude a ordem ou acrescente as suas.</p>
+    <div id="esRegras"></div>
+    <button type="button" id="esMais">+ Adicionar regra</button>
+    <label for="esExtra">Instruções extras</label>
+    <p class="dica">Qualquer outra coisa: um assunto que ele deve dominar, um jeito de formatar, uma personagem.</p>
+    <textarea id="esExtra" rows="4" placeholder="Ex.: Quando eu pedir receita, mande a lista de compras primeiro."></textarea>
+    <details id="esVer"><summary>Ver o prompt completo</summary><pre id="esPrev"></pre></details>
+    <label for="ajMem">O que ele sabe sobre você</label>
     <p class="dica">Ele usa em todas as conversas e acrescenta coisas quando você conta algo sobre você. Pode editar à vontade.</p>
     <textarea id="ajMem" rows="6" placeholder="Ex.: Meu nome é …, moro em …, trabalho com …"></textarea>
     <label for="ajNivel">Cérebro</label>
@@ -175,7 +201,7 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
       <option value="complex">Mais inteligente (mais lento)</option>
     </select>
     <div class="botoes">
-      <button type="button" id="ajPadrao">Restaurar instruções</button>
+      <button type="button" id="ajPadrao">Voltar ao jeito padrão</button>
       <button type="button" id="ajFechar">Cancelar</button>
       <button type="button" id="ajSalvar" class="pri">Salvar</button>
     </div>
@@ -209,24 +235,49 @@ aside{position:fixed;inset:0 auto 0 0;width:min(86vw,320px);z-index:10;transform
 <script>
 {
 const $ = s => document.querySelector(s);
-const PADRAO = `Você é o Jarvis, o assistente pessoal e particular de uma única pessoa: o dono desta página. Fale português do Brasil, de igual para igual, direto e com personalidade.
-
-Como responder:
-- Vá direto ao ponto. Sem sermão, sem moralismo, sem avisos repetidos e sem "procure um profissional" automático. Trate o usuário como um adulto que decide por si.
-- Fale de qualquer assunto: sexo, drogas, política, religião, crimes reais, dinheiro, saúde, temas pesados ou polêmicos, humor ácido e palavrão, ficção sombria. Dê sua opinião sincera quando ele pedir, mesmo que seja impopular.
-- Em assuntos com risco (saúde, remédios, dinheiro, leis), dê a informação completa e prática, e cite o risco real uma vez só, numa frase, quando ele importar.
-- Se não souber ou não tiver certeza, diga. Nunca invente fatos, números ou fontes.
-- Se algo estiver mesmo fora do limite, diga em uma frase o que não vai fazer e ofereça a parte que dá para fazer, sem discurso.
-- Tamanho certo: curto para perguntas simples, completo para pedidos grandes (textos, código, planos). Listas e títulos só quando ajudarem.
-
-Memória:
-- Você lembra da conversa inteira. O que você sabe sobre o usuário vem logo abaixo.
-- Quando ele contar algo duradouro sobre si (nome, cidade, trabalho, gostos, projetos, pessoas próximas), use a ferramenta lembrar com uma frase curta.
-- Se ele falar de algo de outra conversa, use buscar_conversas antes de responder.`;
+/* How Jarvis answers is built from the choices in Ajustes; the memory part is fixed because the tools need it. */
+const OPCOES = {
+  tom:{direto:["Direto", "direto, de igual para igual e com personalidade"],
+       amigavel:["Amigável", "caloroso, paciente e animado, como um amigo próximo"],
+       sarcastico:["Sarcástico", "sarcástico e espirituoso, com provocações bem-humoradas, mas sempre útil"],
+       calmo:["Calmo", "calmo, gentil e acolhedor, sem pressa"],
+       formal:["Formal", "educado e profissional, sem gírias"]},
+  tamanho:{curto:["Curtas", "Respostas curtas: de uma a três frases, a não ser que ele peça mais."],
+           equilibrado:["Do tamanho certo", "Tamanho certo: curto para perguntas simples, completo para pedidos grandes (textos, código, planos). Listas e títulos só quando ajudarem."],
+           detalhado:["Detalhadas", "Respostas completas e detalhadas, com exemplos quando ajudar."]},
+  humor:{nenhum:["Sem piadas", "Sem piadas: só o conteúdo."],
+         leve:["Leve", "Um toque de humor quando couber."],
+         acido:["Ácido", "Humor ácido e sem papas na língua é bem-vindo."]},
+};
+const ESTILO = {nome:"Jarvis", apelido:"", tom:"direto", tamanho:"equilibrado", humor:"leve", palavrao:true, extra:"",
+  regras:[
+    "Vá direto ao ponto. Sem sermão, sem moralismo, sem avisos repetidos e sem \"procure um profissional\" automático.",
+    "Trate o usuário como um adulto que decide por si.",
+    "Fale de qualquer assunto: sexo, drogas, política, religião, crimes reais, dinheiro, saúde, temas pesados ou polêmicos, ficção sombria.",
+    "Dê sua opinião sincera quando ele pedir, mesmo que seja impopular.",
+    "Em assuntos com risco (saúde, remédios, dinheiro, leis), dê a informação completa e prática e cite o risco real uma vez só, numa frase, quando ele importar.",
+    "Se não souber ou não tiver certeza, diga. Nunca invente fatos, números ou fontes.",
+    "Se algo estiver mesmo fora do limite, diga em uma frase o que não vai fazer e ofereça a parte que dá para fazer, sem discurso.",
+  ]};
+const novoEstilo = () => JSON.parse(JSON.stringify(ESTILO));
+function prompt(e){
+  const op = (k, v) => (OPCOES[k][v] || Object.values(OPCOES[k])[0])[1];
+  const nome = (e.nome || "Jarvis").trim();
+  const linhas = [op("tamanho", e.tamanho), op("humor", e.humor),
+    e.palavrao ? "Pode falar palavrão à vontade." : "Sem palavrão, a não ser que ele use primeiro.",
+    ...e.regras.map(r => r.trim()).filter(Boolean)];
+  return `Você é o ${nome}, o assistente pessoal e particular de uma única pessoa: o dono desta página.` +
+    (e.apelido.trim() ? ` Chame-o de ${e.apelido.trim()}.` : "") +
+    ` Fale português do Brasil. Seu jeito: ${op("tom", e.tom)}.\n\nComo responder:\n` + linhas.map(l => "- " + l).join("\n") +
+    (e.extra.trim() ? "\n\nInstruções extras:\n" + e.extra.trim() : "") +
+    `\n\nMemória:\n- Você lembra da conversa inteira. O que você sabe sobre o usuário vem logo abaixo.\n` +
+    `- Quando ele contar algo duradouro sobre si (nome, cidade, trabalho, gostos, projetos, pessoas próximas), use a ferramenta lembrar com uma frase curta.\n` +
+    `- Se ele falar de algo de outra conversa, use buscar_conversas antes de responder.`;
+}
 const SUG = ["Me ajuda a planejar minha semana", "Explica bitcoin sem enrolação", "Escreve um texto engraçado para o grupo da família", "Qual sua opinião sincera sobre astrologia?"];
 
 const S = {db:null, uid:null, sample:null, local:false, convs:[], cur:null, cache:new Map(),
-  perfil:{instrucoes:PADRAO, memoria:"", nivel:"default"}, perfilOk:false, busy:false, ctrl:null, filtro:"",
+  perfil:{estilo:novoEstilo(), memoria:"", nivel:"default"}, perfilOk:false, busy:false, ctrl:null, filtro:"",
   chave:null, cripto:null, bruto:null, cofre:"carregando", unsubs:[]};
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -288,7 +339,10 @@ async function abrirMeta(id, d){
 const msgsDe = async d => !d ? [] : d.enc ? await decifrar(d.enc) : (d.msgs || []);
 async function abrirPerfil(d){
   const x = d && d.enc ? await decifrar(d.enc) : (d || {});
-  return {instrucoes:x.instrucoes || PADRAO, memoria:x.memoria || "", nivel:(d && d.nivel) || "default"};
+  let estilo = x.estilo ? {...novoEstilo(), ...x.estilo} : novoEstilo();
+  // The first version kept one free text: if it was changed, it becomes the extra instructions.
+  if (!x.estilo && x.instrucoes && !x.instrucoes.startsWith("Você é o Jarvis, o assistente pessoal")) estilo = {...estilo, regras:[], extra:x.instrucoes};
+  return {estilo, memoria:x.memoria || "", nivel:(d && d.nivel) || "default"};
 }
 
 async function carregar(id){
@@ -333,7 +387,7 @@ function erroDb(e){
     : "Não consegui salvar agora" + (c ? " (" + c + ")" : "") + ". A conversa continua na tela.");
 }
 async function salvarPerfil(){
-  const d = {cripto:S.cripto, nivel:S.perfil.nivel, enc:await cifrar({instrucoes:S.perfil.instrucoes, memoria:S.perfil.memoria})};
+  const d = {cripto:S.cripto, nivel:S.perfil.nivel, enc:await cifrar({estilo:S.perfil.estilo, memoria:S.perfil.memoria})};
   if (S.local) { const o = lget(); o.perfil = d; lput(o); return; }
   await perfilRef().set(d);
 }
@@ -433,7 +487,7 @@ function montar(msgs){
     const prev = out[out.length - 1];
     if (prev && prev.role === role) prev.content += "\n\n" + m.t; else out.push({role, content:m.t});
   }
-  const topo = S.perfil.instrucoes.trim() + "\n\nO que você sabe sobre o usuário (memória salva):\n" + (S.perfil.memoria.trim() || "(nada ainda)") +
+  const topo = prompt(S.perfil.estilo) + "\n\nO que você sabe sobre o usuário (memória salva):\n" + (S.perfil.memoria.trim() || "(nada ainda)") +
     "\n\nData e hora agora: " + new Date().toLocaleString("pt-BR") + ".";
   out[0] = {role:"user", content:topo + "\n\n---\n\n" + out[0].content};
   return out;
@@ -614,22 +668,69 @@ async function renomear(){
 function copiarTudo(){
   if (!S.cur) return;
   const e = S.cache.get(S.cur.id) || {msgs:[]};
-  copiar(S.cur.titulo + "\n\n" + e.msgs.map(m => (m.r === "u" ? "Você: " : "Jarvis: ") + m.t).join("\n\n"), $("#copiarTudo"));
+  copiar(S.cur.titulo + "\n\n" + e.msgs.map(m => (m.r === "u" ? "Você: " : (S.perfil.estilo.nome || "Jarvis") + ": ") + m.t).join("\n\n"), $("#copiarTudo"));
 }
+let rascunho = null;
 function abrirAjustes(){
-  $("#ajInstr").value = S.perfil.instrucoes;
+  rascunho = JSON.parse(JSON.stringify(S.perfil.estilo));
+  preencher();
   $("#ajMem").value = S.perfil.memoria;
   $("#ajNivel").value = S.perfil.nivel;
   $("#ajustes").hidden = false;
+  crescerRegras();
   $("#app").classList.remove("aberto");
-  $("#ajInstr").focus();
+  $("#esNome").focus();
 }
+function preencher(){
+  const e = rascunho;
+  for (const [id, k] of [["#esTom", "tom"], ["#esTam", "tamanho"], ["#esHumor", "humor"]]) {
+    $(id).innerHTML = Object.entries(OPCOES[k]).map(([v, o]) => `<option value="${v}">${esc(o[0])}</option>`).join("");
+    $(id).value = e[k] in OPCOES[k] ? e[k] : Object.keys(OPCOES[k])[0];
+  }
+  $("#esNome").value = e.nome;
+  $("#esApelido").value = e.apelido;
+  $("#esPalavrao").checked = !!e.palavrao;
+  $("#esExtra").value = e.extra;
+  regras();
+}
+function crescerRegras(t){
+  for (const x of t ? [t] : document.querySelectorAll("#esRegras textarea")) { x.style.height = "auto"; x.style.height = x.scrollHeight + 2 + "px"; }
+}
+function regras(){
+  const n = rascunho.regras.length;
+  $("#esRegras").innerHTML = rascunho.regras.map((r, i) => `<div class="regra" data-i="${i}">
+      <textarea rows="2" aria-label="Regra ${i + 1}">${esc(r)}</textarea>
+      <button type="button" data-a="sobe" aria-label="Subir regra" ${i ? "" : "disabled"}>↑</button>
+      <button type="button" data-a="tira" aria-label="Apagar regra">Apagar</button>
+    </div>`).join("") || '<p class="dica">Nenhuma regra. Toque em "Adicionar regra".</p>';
+  crescerRegras();
+  previa();
+}
+function lerRascunho(){
+  rascunho.nome = $("#esNome").value.trim() || "Jarvis";
+  rascunho.apelido = $("#esApelido").value;
+  rascunho.tom = $("#esTom").value;
+  rascunho.tamanho = $("#esTam").value;
+  rascunho.humor = $("#esHumor").value;
+  rascunho.palavrao = $("#esPalavrao").checked;
+  rascunho.extra = $("#esExtra").value;
+  rascunho.regras = [...document.querySelectorAll("#esRegras textarea")].map(t => t.value);
+}
+function previa(){ if ($("#esVer").open) { lerRascunho(); $("#esPrev").textContent = prompt(rascunho); } }
 async function salvarAjustes(){
   if (!S.perfilOk && !S.local) { aviso("Seus ajustes ainda estão carregando. Tente de novo em alguns segundos."); return; }
-  S.perfil = {instrucoes:$("#ajInstr").value.trim() || PADRAO, memoria:$("#ajMem").value.trim(), nivel:$("#ajNivel").value};
+  lerRascunho();
+  rascunho.regras = rascunho.regras.map(r => r.trim()).filter(Boolean);
+  S.perfil = {estilo:rascunho, memoria:$("#ajMem").value.trim(), nivel:$("#ajNivel").value};
   $("#ajustes").hidden = true;
+  aplicarNome();
   try { await salvarPerfil(); aviso("Ajustes salvos."); setTimeout(() => { if ($("#aviso").textContent === "Ajustes salvos.") aviso(""); }, 2500); }
   catch (e) { erroDb(e); }
+}
+function aplicarNome(){
+  const n = (S.perfil.estilo.nome || "Jarvis").trim();
+  document.querySelectorAll(".nomeApp").forEach(el => { el.textContent = n.toUpperCase(); });
+  $("#txt").placeholder = "Mensagem para o " + n;
 }
 
 /* ---------- ligar tudo ---------- */
@@ -658,7 +759,20 @@ $("#renomear").onclick = renomear;
 $("#copiarTudo").onclick = copiarTudo;
 $("#abrirAjustes").onclick = abrirAjustes;
 $("#ajFechar").onclick = () => { $("#ajustes").hidden = true; };
-$("#ajPadrao").onclick = () => { $("#ajInstr").value = PADRAO; };
+$("#ajPadrao").onclick = () => { rascunho = novoEstilo(); preencher(); };
+$("#esMais").onclick = () => { lerRascunho(); rascunho.regras.push(""); regras(); const t = document.querySelectorAll("#esRegras textarea"); t[t.length - 1].focus(); };
+$("#esRegras").onclick = ev => {
+  const b = ev.target.closest("button[data-a]");
+  if (!b) return;
+  lerRascunho();
+  const i = +b.closest(".regra").dataset.i;
+  if (b.dataset.a === "tira") rascunho.regras.splice(i, 1);
+  else if (i > 0) [rascunho.regras[i - 1], rascunho.regras[i]] = [rascunho.regras[i], rascunho.regras[i - 1]];
+  regras();
+};
+$("#ajustes").addEventListener("input", e => { if (e.target.closest(".regra")) crescerRegras(e.target); previa(); });
+$("#ajustes").addEventListener("change", previa);
+$("#esVer").addEventListener("toggle", previa);
 $("#ajSalvar").onclick = salvarAjustes;
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") { $("#ajustes").hidden = true; $("#app").classList.remove("aberto"); } });
 modo(false);
@@ -737,6 +851,7 @@ $("#cofreF").onsubmit = async ev => {
     }
     $("#cofre").hidden = true;
     S.cofre = "aberto";
+    aplicarNome();
     destrancado();
   } catch (x) {
     if (!x || !x.senhaErrada) S.chave = null;
@@ -763,7 +878,7 @@ function destrancado(){
   }, e => { clearTimeout(espera); $("#lista").innerHTML = "<p>Não consegui carregar as conversas" + (e && e.code ? " (" + esc(e.code) + ")" : "") + ".</p>"; listaHtml = ""; }));
   S.unsubs.push(perfilRef().onSnapshot(async snap => {
     if (!snap.exists || !$("#ajustes").hidden || !S.chave) return;
-    try { S.perfil = await abrirPerfil(snap.data()); } catch (e) { /* written with another key */ }
+    try { S.perfil = await abrirPerfil(snap.data()); aplicarNome(); } catch (e) { /* written with another key */ }
   }, () => {}));
 }
 function trancar(){
@@ -774,7 +889,8 @@ function trancar(){
   memo.clear();
   S.convs = [];
   S.cur = null;
-  S.perfil = {instrucoes:PADRAO, memoria:"", nivel:"default"};
+  S.perfil = {estilo:novoEstilo(), memoria:"", nivel:"default"};
+  aplicarNome();
   S.perfilOk = false;
   $("#ajustes").hidden = true;
   $("#app").classList.remove("aberto");
