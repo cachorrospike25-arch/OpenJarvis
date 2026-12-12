@@ -84,6 +84,9 @@ interface CloudBrain {
 
     /** Starts a new conversation. */
     fun reset()
+
+    /** The user tapped stop: finish as soon as the current request returns. */
+    fun stop() {}
 }
 
 /** Instructions for Claude, in Portuguese: a voice assistant on the user's phone. */
@@ -144,7 +147,14 @@ class ClaudeEngine(
     private var lastUse = 0L
     private var client: Pair<ClaudeSettings, AnthropicClient>? = null
 
+    @Volatile
+    private var stopRequested = false
+
     override fun ready(): Boolean = !settings()?.apiKey.isNullOrBlank()
+
+    override fun stop() {
+        stopRequested = true
+    }
 
     @Synchronized
     override fun reset() {
@@ -166,6 +176,7 @@ class ClaudeEngine(
             start(s, available, toolKey)
         }
         lastUse = clock()
+        stopRequested = false
 
         val blocks = mutableListOf<ContentBlockParam>()
         picture?.let {
@@ -184,6 +195,7 @@ class ClaudeEngine(
         val done = mutableListOf<String>()
         try {
             for (round in 0 until MAX_ROUNDS) {
+                if (stopRequested) return stopped(mark, done)
                 val response = create(s)
                 response.container().ifPresent { container = it.id() }
                 history.add(response.toParam())
@@ -214,7 +226,16 @@ class ClaudeEngine(
             throw failed(mark, done, explain(e))
         } catch (e: AnthropicIoException) {
             throw failed(mark, done, CloudUnavailable("Estou sem conexão com o Claude agora.", canFallBack = true, offline = true))
+        } catch (e: RuntimeException) {
+            // A reply this version cannot read, or a bug: keep the history valid and say so.
+            throw failed(mark, done, CloudUnavailable("Não entendi a resposta do Claude (${e.javaClass.simpleName}).", canFallBack = true))
         }
+    }
+
+    /** Stopped by the user between two requests: the turn is dropped, like a failure. */
+    private fun stopped(mark: Int, done: List<String>): String {
+        while (history.size > mark) history.removeAt(history.size - 1)
+        return if (done.isEmpty()) "Parei." else "Parei. Já tinha feito: ${done.joinToString("; ")}."
     }
 
     /**

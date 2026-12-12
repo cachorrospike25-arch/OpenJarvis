@@ -15,8 +15,8 @@ android {
         applicationId = "com.openjarvis.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.0"
+        versionCode = 4
+        versionName = "3.0"
 
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
@@ -36,7 +36,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: the Anthropic SDK is big; this keeps only what the app uses.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Personal sideloaded app: signed with the local debug key, the
             // same key as version 1.x, so it installs as an update.
             signingConfig = signingConfigs.getByName("debug")

@@ -51,6 +51,7 @@ class Brain(
 
     fun stop() {
         current?.stop()
+        cloud()?.stop()
     }
 
     /** Which brain will answer a free question now ("claude", "local" or null for none). */

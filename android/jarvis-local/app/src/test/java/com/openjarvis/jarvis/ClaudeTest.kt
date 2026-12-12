@@ -67,12 +67,13 @@ class ClaudeTest {
         clock = { clock },
     )
 
-    private fun reply(stop: String, vararg content: JSONObject, status: Int = 200) {
+    private fun reply(stop: String, vararg content: JSONObject, status: Int = 200, extra: JSONObject? = null) {
         val body = JSONObject()
             .put("id", "msg_${replies.size}").put("type", "message").put("role", "assistant")
             .put("model", "claude-opus-5-5").put("content", JSONArray(content.toList()))
             .put("stop_reason", stop).put("stop_sequence", JSONObject.NULL)
             .put("usage", JSONObject().put("input_tokens", 10).put("output_tokens", 5))
+        extra?.let { e -> e.keys().forEach { body.put(it, e.get(it)) } }
         synchronized(replies) { replies.addLast(TinyHttpServer.Response(status, body.toString(), mapOf("Content-Type" to "application/json"))) }
     }
 
@@ -241,6 +242,81 @@ class ClaudeTest {
         assertEquals("Sol com nuvens.", engine().think("tempo em Recife", null, FakeConversation()))
         // The paused turn goes back as the last (assistant) message, with no extra user message.
         assertEquals("assistant", messages(1).getJSONObject(messages(1).length() - 1).getString("role"))
+    }
+
+    @Test
+    fun roundTripsAWholeOpusTurnUnchanged() {
+        val result = JSONObject().put("type", "web_search_result").put("url", "https://exemplo.com/clima")
+            .put("title", "Clima em Recife").put("encrypted_content", "conteudo-cifrado").put("page_age", "hoje")
+        val citation = JSONObject().put("type", "web_search_result_location").put("url", "https://exemplo.com/clima")
+            .put("title", "Clima em Recife").put("encrypted_index", "indice-cifrado").put("cited_text", "29 graus")
+        reply(
+            "tool_use",
+            JSONObject().put("type", "thinking").put("thinking", "Pesquiso e depois guardo.").put("signature", "assinatura-opaca"),
+            JSONObject().put("type", "server_tool_use").put("id", "srvtoolu_1").put("name", "web_search").put("input", JSONObject().put("query", "clima recife")),
+            JSONObject().put("type", "web_search_tool_result").put("tool_use_id", "srvtoolu_1").put("content", JSONArray().put(result)),
+            JSONObject().put("type", "text").put("text", "Sol com nuvens, 29 graus.").put("citations", JSONArray().put(citation)),
+            toolUse("toolu_1", "lembrar", JSONObject().put("fato", "O usuário mora em Recife.")),
+            extra = JSONObject()
+                .put("container", JSONObject().put("id", "container_1").put("expires_at", "2026-12-11T12:00:00Z"))
+                .put(
+                    "usage",
+                    JSONObject().put("input_tokens", 10).put("output_tokens", 80).put("cache_creation_input_tokens", 3000)
+                        .put("cache_read_input_tokens", 0).put("server_tool_use", JSONObject().put("web_search_requests", 1)),
+                ),
+        )
+        reply("end_turn", text("Guardei."))
+        assertEquals("Guardei.", engine().think("como está o tempo aqui em Recife?", null, FakeConversation()))
+
+        // Everything Claude sent goes back exactly as it came: thinking (with its signature), search, citations, tool call.
+        val second = requests[1]
+        assertEquals("container_1", second.getString("container"))
+        val echoed = messages(1).getJSONObject(1)
+        assertEquals("assistant", echoed.getString("role"))
+        val blocks = echoed.getJSONArray("content")
+        assertEquals(listOf("thinking", "server_tool_use", "web_search_tool_result", "text", "tool_use"), (0 until blocks.length()).map { blocks.getJSONObject(it).getString("type") })
+        assertEquals("assinatura-opaca", blocks.getJSONObject(0).getString("signature"))
+        assertEquals("Pesquiso e depois guardo.", blocks.getJSONObject(0).getString("thinking"))
+        assertEquals("conteudo-cifrado", blocks.getJSONObject(2).getJSONArray("content").getJSONObject(0).getString("encrypted_content"))
+        assertEquals("indice-cifrado", blocks.getJSONObject(3).getJSONArray("citations").getJSONObject(0).getString("encrypted_index"))
+        assertEquals("toolu_1", lastContent(1).getJSONObject(0).getString("tool_use_id"))
+        assertTrue(memory.list().any { it.text.contains("Recife") })
+    }
+
+    @Test
+    fun aReplyItCannotReadLeavesTheConversationValid() {
+        val e = engine()
+        reply("end_turn", JSONObject().put("type", "bloco_do_futuro").put("dado", 1), text("Oi."))
+        reply("end_turn", text("Tudo certo."))
+        try {
+            e.think("oi", null, FakeConversation())
+        } catch (x: CloudUnavailable) {
+            assertTrue(x.canFallBack)
+        }
+        assertEquals("Tudo certo.", e.think("e agora?", null, FakeConversation()))
+        val sent = messages(1)
+        assertEquals("user", sent.getJSONObject(0).getString("role"))
+        assertEquals(1, sent.length() % 2)
+    }
+
+    @Test
+    fun stopsBetweenRequests() {
+        val e = engine()
+        val post = CountingTool("rede_postar", Kind.ACT, connector = connector(Permission.READ_AND_ACT))
+        registry.add(post)
+        reply("tool_use", toolUse("toolu_1", "rede_postar"))
+        val talk = object : com.openjarvis.jarvis.core.Conversation by FakeConversation(answer = true) {
+            override fun confirm(question: String): Boolean {
+                e.stop()
+                return true
+            }
+        }
+        assertTrue(e.think("posta bom dia", null, talk).startsWith("Parei. Já tinha feito"))
+        assertEquals(1, post.runs)
+        assertEquals(1, requests.size)
+        reply("end_turn", text("Oi."))
+        e.think("oi", null, FakeConversation())
+        assertEquals(1, messages(1).length())
     }
 
     // ----------------------------------------------------------- conversation
