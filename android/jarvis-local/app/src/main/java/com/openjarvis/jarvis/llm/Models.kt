@@ -4,6 +4,10 @@ import android.app.ActivityManager
 import android.content.Context
 import com.openjarvis.jarvis.store.Settings
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.util.zip.ZipInputStream
 
 /** A file to download once, checked by size and SHA-256. */
 data class Download(
@@ -38,6 +42,21 @@ object ModelCatalog {
     )
     val ALL = listOf(SMALL, MEDIUM, LARGE)
 
+    /**
+     * The light model in a compact version (3-bit): it is the one inside the
+     * "IA já instalada" APK, so the APK stays under 500 MB. Listed only when
+     * it is on the phone.
+     */
+    val BUILT_IN = Download(
+        "qwen35-0.8b-compacto", "Leve compacto (Qwen3.5 0.8B, 441 MB)",
+        "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q3_K_S.gguf",
+        "Qwen3.5-0.8B-Q3_K_S.gguf", 440_750_336L,
+        "4649ee78ff7cbad4e9fe4c0bab3b73a7c70096b51e36ef299469b08989a93c39", "Apache 2.0",
+    )
+
+    /** Every model the app knows how to use. */
+    val KNOWN = ALL + BUILT_IN
+
     /** Vosk small Portuguese model for offline speech recognition (Apache 2.0). */
     val VOSK = Download(
         "vosk-pt", "Reconhecimento de voz em português (Vosk, 32 MB)",
@@ -68,7 +87,7 @@ object ModelCatalog {
         else -> true
     }
 
-    fun byFile(name: String?) = ALL.firstOrNull { it.fileName == name }
+    fun byFile(name: String?) = KNOWN.firstOrNull { it.fileName == name }
 }
 
 /** Where downloaded files live (app private storage: no permission needed, removed on uninstall). */
@@ -87,7 +106,33 @@ object Files {
         return f.exists() && f.length() == d.bytes && File(f.path + ".ok").exists()
     }
 
+    /** Unpacks the Vosk zip, dropping its top folder, refusing paths outside the target. */
+    fun installVosk(input: InputStream, dest: File) {
+        val tmp = File(dest.path + ".tmp")
+        tmp.deleteRecursively()
+        tmp.mkdirs()
+        ZipInputStream(input.buffered()).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                val inner = e.name.substringAfter('/', "")
+                if (inner.isEmpty()) continue
+                val out = File(tmp, inner)
+                if (!out.canonicalPath.startsWith(tmp.canonicalPath + File.separator)) throw IOException("zip inválido")
+                if (e.isDirectory) {
+                    out.mkdirs()
+                } else {
+                    out.parentFile?.mkdirs()
+                    FileOutputStream(out).use { z.copyTo(it) }
+                }
+            }
+        }
+        if (!File(tmp, "am/final.mdl").exists()) throw IOException("modelo de voz incompleto")
+        dest.deleteRecursively()
+        if (!tmp.renameTo(dest)) throw IOException("não consegui instalar o modelo de voz")
+    }
+
     fun installedModel(context: Context, settings: Settings): Download? =
         ModelCatalog.byFile(settings.model)?.takeIf { ready(context, it) }
             ?: ModelCatalog.ALL.reversed().firstOrNull { ready(context, it) }
+            ?: ModelCatalog.BUILT_IN.takeIf { ready(context, it) }
 }

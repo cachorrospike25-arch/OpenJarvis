@@ -106,7 +106,8 @@ class ModelActivity : Activity() {
         list.heading("Cérebro (escolha um)")
         val current = app.models.installed
         val rec = ModelCatalog.recommended(ram)
-        for (d in ModelCatalog.ALL) {
+        val shown = ModelCatalog.ALL + listOfNotNull(ModelCatalog.BUILT_IN.takeIf { Files.ready(this, it) || it == current })
+        for (d in shown) {
             val ready = Files.ready(this, d)
             val partial = File(Files.file(this, d).path + ".part").let { if (it.exists()) it.length() else 0L }
             list.card {
@@ -114,6 +115,7 @@ class ModelActivity : Activity() {
                 label(
                     when (d) {
                         ModelCatalog.SMALL -> "Rápido e leve. Erra mais; bom para comandos simples."
+                        ModelCatalog.BUILT_IN -> "Veio dentro do app. É o Leve em versão compacta: um pouco menos preciso."
                         ModelCatalog.MEDIUM -> "Bom equilíbrio para conversa e ferramentas. Precisa de uns 2 GB livres de memória."
                         else -> "Responde melhor, mas é lento em celulares intermediários. Precisa de uns 4 GB livres."
                     },

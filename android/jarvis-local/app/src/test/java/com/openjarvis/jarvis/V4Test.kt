@@ -142,4 +142,33 @@ class V4Test {
         assertTrue(Prompt.system(emptyList(), emptyList(), "   ").startsWith(Prompt.DEFAULT_RULES))
         assertTrue(JSONObject().put("a", 1).has("a"))
     }
+
+    private fun zip(vararg entries: Pair<String, String>): java.io.ByteArrayInputStream {
+        val bytes = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bytes).use { z ->
+            for ((name, body) in entries) {
+                z.putNextEntry(java.util.zip.ZipEntry(name))
+                z.write(body.toByteArray())
+                z.closeEntry()
+            }
+        }
+        return java.io.ByteArrayInputStream(bytes.toByteArray())
+    }
+
+    @Test
+    fun builtInVoiceUnpacksWithoutTopFolder() {
+        val root = kotlin.io.path.createTempDirectory("vosk").toFile()
+        val dest = java.io.File(root, "vosk-pt")
+        com.openjarvis.jarvis.llm.Files.installVosk(zip("vosk-model/am/final.mdl" to "x", "vosk-model/conf/mfcc.conf" to "y"), dest)
+        assertTrue(java.io.File(dest, "am/final.mdl").exists())
+        assertTrue(java.io.File(dest, "conf/mfcc.conf").exists())
+        assertFalse(java.io.File(root, "vosk-pt.tmp").exists())
+        try {
+            com.openjarvis.jarvis.llm.Files.installVosk(zip("m/../../fora.txt" to "x"), java.io.File(root, "outro"))
+            fail("zip com caminho para fora deveria falhar")
+        } catch (e: java.io.IOException) {
+            assertFalse(java.io.File(root.parentFile, "fora.txt").exists())
+        }
+        root.deleteRecursively()
+    }
 }

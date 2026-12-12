@@ -27,8 +27,15 @@ O app já marca o recomendado para o seu celular com ★.
 
 ## Instalar
 
-1. No celular, abra este link no Chrome:
-   **<https://raw.githubusercontent.com/cachorrospike25-arch/OpenJarvis/ccr-7b4c78af-qlmd3a/android/jarvis-local/Jarvis.apk>**
+1. No celular, abra um destes links no Chrome:
+   - **Com a IA já instalada** (`Jarvis-com-IA.apk`, uns 480 MB, não
+     precisa baixar nada depois): esse arquivo é grande demais para o
+     GitHub e é entregue à parte. Precisa de uns 1,1 GB livres: na primeira
+     abertura o app copia a IA para dentro dele (alguns segundos, aparece
+     "preparando a IA…"). Com ela, o passo **Baixar a IA** e o da voz abaixo
+     já vêm feitos.
+   - **Pequeno** (28 MB, baixa a IA pelo próprio app):
+     **<https://raw.githubusercontent.com/cachorrospike25-arch/OpenJarvis/ccr-7b4c78af-qlmd3a/android/jarvis-local/Jarvis.apk>**
 2. Quando o download terminar, toque em **Abrir** e depois em **Instalar**.
    - Se o Android pedir, deixe o Chrome **instalar apps desconhecidos** (só
      para este app).

@@ -8,3 +8,7 @@ local.properties
 third_party/
 # Áudios de teste gerados (scripts/gerar-audios-teste.sh)
 app/src/test/resources/audio/
+# IA dentro do APK: baixada por scripts/baixar-ia-embutida.sh
+embutido/
+*.apk.tmp
+Jarvis-com-IA.apk

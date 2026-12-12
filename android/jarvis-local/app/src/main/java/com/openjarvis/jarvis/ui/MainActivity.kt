@@ -64,7 +64,7 @@ class MainActivity : Activity() {
     private var listenWhenReady = false
 
     private val statusWatcher: (Status.Now) -> Unit = { now -> if (!busy) showState(now.state) }
-    private val modelWatcher: (ModelManager.State) -> Unit = { main.post { updateModelChip() } }
+    private val modelWatcher: (ModelManager.State) -> Unit = { main.post { updateModelChip(); refreshSetup() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,6 +94,7 @@ class MainActivity : Activity() {
         app.permissionAsker = { p -> runOnUiThread { requestPermissions(arrayOf(p), REQ_TOOL) } }
         Status.watch(statusWatcher)
         app.models.listen(modelWatcher)
+        app.bundledDone = { main.post { updateModelChip(); refreshSetup() } }
         app.preloadLocalModel()
         updateModelChip()
         refreshSetup()
@@ -108,6 +109,7 @@ class MainActivity : Activity() {
         app.permissionAsker = null
         Status.unwatch(statusWatcher)
         app.models.unlisten(modelWatcher)
+        app.bundledDone = null
         super.onPause()
     }
 
@@ -263,6 +265,8 @@ class MainActivity : Activity() {
         val brain = app.brain.activeBrain()
         modelChip.text = when {
             brain == "claude" -> "Claude · " + ClaudeModels.of(app.settings.claudeModel).title
+            com.openjarvis.jarvis.llm.Bundled.preparing -> "preparando a IA…"
+            com.openjarvis.jarvis.llm.Bundled.problem != null && installed == null -> "IA com problema"
             brain == null || installed == null -> "sem IA"
             app.models.state == ModelManager.State.LOADING -> "carregando IA…"
             app.models.state == ModelManager.State.FAILED -> "IA com problema"

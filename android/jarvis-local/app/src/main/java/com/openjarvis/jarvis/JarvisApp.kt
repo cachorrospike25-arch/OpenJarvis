@@ -27,6 +27,7 @@ import com.openjarvis.jarvis.core.SkillVersion
 import com.openjarvis.jarvis.core.ToolRegistry
 import com.openjarvis.jarvis.core.UrlHttp
 import com.openjarvis.jarvis.core.Web
+import com.openjarvis.jarvis.llm.Bundled
 import com.openjarvis.jarvis.llm.ModelManager
 import com.openjarvis.jarvis.service.SkillScheduler
 import com.openjarvis.jarvis.store.Db
@@ -100,7 +101,19 @@ class JarvisApp : Application() {
         // Prepare the instructions right after the model loads (on its own thread: no lock waits).
         models.onLoaded = { thread(name = "jarvis-aquecer") { runCatching { brain.warmUp() } } }
         SkillScheduler.reschedule(this)
+        // The APK with the AI inside: unpack it once, then load it.
+        if (Bundled.pending(this)) {
+            thread(name = "jarvis-ia-embutida") {
+                Bundled.install(this, settings)
+                preloadLocalModel()
+                bundledDone?.invoke()
+            }
+        }
     }
+
+    /** The chat screen refreshes when the built-in AI is ready. */
+    @Volatile
+    var bundledDone: (() -> Unit)? = null
 
     private fun skillProposed(v: SkillVersion, skill: Skill) {
         val pi = PendingIntent.getActivity(

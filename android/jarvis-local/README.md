@@ -6,7 +6,13 @@ telemetria. A internet só é usada para baixar os modelos uma vez e para falar
 com os conectores que você adicionar de propósito.
 
 - Guia de instalação e uso: [`docs/user-guide/jarvis-local.md`](../../docs/user-guide/jarvis-local.md)
-- APK pronto: [`Jarvis.apk`](Jarvis.apk) (arm64, Android 8 ou mais novo)
+- APK pronto: [`Jarvis.apk`](Jarvis.apk) (28 MB, baixa a IA na primeira vez; arm64, Android 8 ou mais novo)
+- APK com a IA já instalada (`Jarvis-com-IA.apk`, uns 480 MB): grande demais para o repositório (o GitHub limita a 100 MB por arquivo e não aceita LFS neste fork). É gerado com os comandos abaixo e entregue à parte.
+
+## Novidades da 4.1
+
+- **IA já instalada**: o `Jarvis-com-IA.apk` traz o Qwen3.5 0.8B (Leve, na versão compacta Q3_K_S, para o APK ficar abaixo de 500 MB) e o reconhecimento de voz em português dentro do app. Na primeira abertura ele copia a IA para a memória do app (alguns segundos, o chip mostra "preparando a IA…") e já funciona sem internet. Os cérebros maiores continuam em Menu › Modelo de IA.
+- Para gerar: `scripts/baixar-ia-embutida.sh` e depois `gradle assembleRelease -Pembutir`.
 
 ## Novidades da 4.0
 

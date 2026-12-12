@@ -15,8 +15,8 @@ android {
         applicationId = "com.openjarvis.jarvis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "4.0"
+        versionCode = 6
+        versionName = "4.1"
 
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
@@ -56,7 +56,13 @@ android {
     }
 
     // Models are stored as they are (already compressed / mapped from disk).
-    androidResources { noCompress += listOf("onnx") }
+    androidResources { noCompress += listOf("onnx", "gguf", "zip") }
+
+    // "IA já instalada": gradle assembleRelease -Pembutir puts the light model and
+    // the Portuguese voice (downloaded by scripts/baixar-ia-embutida.sh) inside the APK.
+    if (project.hasProperty("embutir")) {
+        sourceSets { getByName("main") { assets.srcDir("../embutido") } }
+    }
 
     testOptions { unitTests.isReturnDefaultValues = true }
 }
